@@ -7,8 +7,10 @@ import WorldFootprintMap from '../components/stats/WorldFootprintMap'
 import ContinentCards from '../components/stats/ContinentCards'
 import CountryFootprintDrawer from '../components/stats/CountryFootprintDrawer'
 import RhythmHeatmap from '../components/stats/RhythmHeatmap'
+import PassportStamps from '../components/stats/PassportStamps'
 import HighlightTimeline from '../components/stats/HighlightTimeline'
 import TripCard from '../components/TripCard'
+import AtlasPosterModal from '../components/AtlasPosterModal'
 import './Stats.css'
 import './Home.css'
 
@@ -24,7 +26,9 @@ export default function Home() {
 
   const [selectedYear, setSelectedYear] = useState('all')
   const [tripSort, setTripSort] = useState('featured')
+  const [mapMode, setMapMode] = useState('pins')
   const [selectedCountry, setSelectedCountry] = useState(null)
+  const [posterOpen, setPosterOpen] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
 
   const [state, setState] = useState({
@@ -35,6 +39,7 @@ export default function Home() {
     destinations: null,
     highlights: null,
     rhythm: null,
+    routes: null,
     trips: [],
     availableYears: [],
   })
@@ -50,12 +55,13 @@ export default function Home() {
       dataClient.getDestinations(opts),
       dataClient.getHighlights(opts),
       dataClient.getRhythm({ publicOnly: isPublicView }),
+      dataClient.getRoutes(opts),
       dataClient.listTrips({ ...opts, status: isPublicView ? undefined : 'completed' }),
     ])
-      .then(([profile, overview, destinations, highlights, rhythm, trips]) => {
+      .then(([profile, overview, destinations, highlights, rhythm, routes, trips]) => {
         if (cancelled) return
         const years = overview?.available_years || []
-        if (selectedYear !== 'all' && years.length > 0 && !years.includes(Number(selectedYear))) {
+        if (selectedYear !== 'all' && (years.length === 0 || !years.includes(Number(selectedYear)))) {
           setSelectedYear('all')
           return
         }
@@ -67,6 +73,7 @@ export default function Home() {
           destinations,
           highlights,
           rhythm,
+          routes,
           trips: Array.isArray(trips) ? trips : [],
           availableYears: years,
         })
@@ -103,7 +110,11 @@ export default function Home() {
     return list.sort((a, b) => b.start_date.localeCompare(a.start_date))
   }, [state.trips, tripSort])
 
-  const { profile, overview, destinations, highlights, rhythm, availableYears } = state
+  const { profile, overview, destinations, highlights, rhythm, routes, availableYears } = state
+  const totalKm = routes?.total_km ?? overview?.total_km ?? 0
+  const kmText = totalKm >= 10000 ? `${(totalKm / 10000).toFixed(1)}w` : totalKm.toLocaleString()
+  const earthLaps = routes?.earth_laps ?? overview?.earth_laps ?? 0
+  const hasEstimatedKm = Boolean(routes?.has_estimated ?? overview?.has_estimated_km)
   const displayName = profile?.display_name || 'Soul'
   const bio = profile?.bio || '把每一次远行，排成一本可翻阅的纸面地图册'
   const homeCity = profile?.home_city || '北京'
@@ -121,7 +132,7 @@ export default function Home() {
       <div className="home-page atlas-home">
         <div className="atlas-skeleton-hero" />
         <div className="atlas-kpi-grid">
-          {Array.from({ length: 5 }, (_, i) => <div key={i} className="atlas-skeleton-kpi" />)}
+          {Array.from({ length: 6 }, (_, i) => <div key={i} className="atlas-skeleton-kpi" />)}
         </div>
         <div className="atlas-skeleton-panel" />
       </div>
@@ -156,8 +167,8 @@ export default function Home() {
       ? '尚未开启旅行档案，等待第一次远方'
       : `${selectedYear} 年暂无公开行程记录`)
     : (selectedYear === 'all'
-      ? <>从 <span className="hl">{formatYearMonth(overview.first_trip_date)}</span> 出发，已走过 <span className="hl">{overview.total_trips}</span> 次远方</>
-      : <><span className="hl">{selectedYear}</span> 年，走过了 <span className="hl">{overview.total_trips}</span> 次远方 · 抵达 <span className="hl">{overview.total_countries}</span> 国</>)
+      ? <><span className="atlas-nowrap">从 <span className="hl">{formatYearMonth(overview.first_trip_date)}</span> 出发，</span><span className="atlas-nowrap">已走过 <span className="hl">{overview.total_trips}</span> 次远方</span></>
+      : <><span className="atlas-nowrap"><span className="hl">{selectedYear}</span> 年，走过了 <span className="hl">{overview.total_trips}</span> 次远方 · </span><span className="atlas-nowrap">抵达 <span className="hl">{overview.total_countries}</span> 国</span></>)
 
   return (
     <div className="home-page atlas-home">
@@ -207,20 +218,27 @@ export default function Home() {
             <h1 className="atlas-headline">{headline}</h1>
             <p className="atlas-bio">「{bio}」</p>
           </div>
-          {isPrivate && (
-            <div className="atlas-hero-actions">
-              <button type="button" className="atlas-btn-ghost" onClick={() => navigate('/trips?open=meta')}>
-                批量整理文案
+          <div className="atlas-hero-actions">
+            {!isEmpty && (
+              <button type="button" className="atlas-btn-ghost" onClick={() => setPosterOpen(true)}>
+                导出海报
               </button>
-              <button type="button" className="atlas-btn-primary" onClick={() => navigate('/trips/new')}>
-                + 新建行程
-              </button>
-            </div>
-          )}
+            )}
+            {isPrivate && (
+              <>
+                <button type="button" className="atlas-btn-ghost" onClick={() => navigate('/trips?open=meta')}>
+                  批量整理文案
+                </button>
+                <button type="button" className="atlas-btn-primary" onClick={() => navigate('/trips/new')}>
+                  + 新建行程
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* 核心成就数字条（5 项真实指标） */}
+      {/* 核心成就数字条（6 项真实指标） */}
       <section className="atlas-kpi-grid" aria-label="核心旅行指标">
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">{overview?.total_trips ?? 0}</div>
@@ -247,6 +265,15 @@ export default function Home() {
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">{overview?.total_continents ?? 0}</div>
           <div className="atlas-kpi-label">大洲</div>
+        </div>
+        <div className="atlas-kpi-card">
+          <div className="atlas-kpi-val atlas-num">
+            {kmText}
+            <small>km</small>
+          </div>
+          <div className="atlas-kpi-label">
+            约绕地球 {earthLaps} 圈{hasEstimatedKm ? '（估算）' : ''}
+          </div>
         </div>
       </section>
 
@@ -294,32 +321,74 @@ export default function Home() {
         <div className="atlas-paper atlas-map-panel">
           <div className="atlas-map-head">
             <h2 className="atlas-sec-title">世界地图 <span>WORLD MAP</span></h2>
-            <div className="world-map-legend">
-              {(destinations?.by_continent || []).map(item => (
-                <span key={item.continent}>
-                  <i style={{ backgroundColor: CONTINENT_COLORS[item.continent] || CONTINENT_COLORS['其他'] }} />
-                  {item.continent} {item.country_count}
-                </span>
-              ))}
+            <div className="atlas-map-head-right">
+              <div className="atlas-seg atlas-map-modes" role="tablist" aria-label="地图视图切换">
+                {[
+                  ['pins', '坐标点位'],
+                  ['routes', '航线弧线'],
+                  ['choropleth', '国家着色'],
+                ].map(([key, label]) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    key={key}
+                    aria-selected={mapMode === key}
+                    className={mapMode === key ? 'active' : ''}
+                    onClick={() => setMapMode(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="world-map-legend">
+                {(destinations?.by_continent || []).map(item => (
+                  <span key={item.continent}>
+                    <i style={{ backgroundColor: CONTINENT_COLORS[item.continent] || CONTINENT_COLORS['其他'] }} />
+                    {item.continent} {item.country_count}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
           <div className="atlas-map-canvas">
             <WorldFootprintMap
               countries={destinations?.countries || []}
               byContinent={destinations?.by_continent || []}
+              routes={routes}
+              mapMode={mapMode}
               selectedCountry={selectedCountry}
               onSelectCountry={handleSelectCountry}
             />
           </div>
           <div className="atlas-map-foot">
-            <span>可滚轮缩放与拖拽探索 · 标签自动避让</span>
-            <span>注：常驻国“中国”按规范不在地图打点</span>
+            <span>
+              {mapMode === 'routes'
+                ? `大圆航线从「${routes?.home_city || homeCity}」出发 · 累计约 ${totalKm.toLocaleString()} km`
+                : mapMode === 'choropleth'
+                  ? '着色深浅对应累计到访次数 · 点击国家查看足迹'
+                  : '可滚轮缩放与拖拽探索 · 标签自动避让'}
+            </span>
+            <span>
+              {mapMode === 'routes'
+                ? '菱形原点标记常驻出发城 · 点击城市/国家查看足迹'
+                : mapMode === 'choropleth'
+                  ? '注：常驻国“中国”按规范不在地图着色'
+                  : '注：常驻国“中国”按规范不在地图打点'}
+            </span>
           </div>
         </div>
       </section>
 
       {/* 跨年旅行节律热力矩阵 */}
       <RhythmHeatmap data={rhythm} activeYear={selectedYear} />
+
+      {/* 数字旅行护照印章墙 */}
+      <PassportStamps
+        countryDetails={destinations?.country_details || []}
+        activeYear={selectedYear}
+        selectedCountry={selectedCountry}
+        onSelectCountry={handleSelectCountry}
+      />
 
       {/* 可点击旅行之最 Bento */}
       <section className="atlas-block">
@@ -384,6 +453,18 @@ export default function Home() {
         detail={selectedCountryDetail}
         isPrivate={isPrivate}
         onClose={() => setSelectedCountry(null)}
+      />
+
+      <AtlasPosterModal
+        open={posterOpen}
+        onClose={() => setPosterOpen(false)}
+        profile={profile}
+        overview={overview}
+        destinations={destinations}
+        routes={routes}
+        rhythm={rhythm}
+        trips={state.trips}
+        selectedYear={selectedYear}
       />
     </div>
   )

@@ -7,6 +7,8 @@ import {
   aggregateHighlights,
   aggregateTimeline,
   aggregateRhythm,
+  aggregateRoutes,
+  aggregateScores,
   listPublicTrips,
   getPublicTripById,
 } from './atlasAggregates'
@@ -124,5 +126,15 @@ export const dataClient = {
   async getRhythm(opts = {}) {
     if (IS_PUBLIC_BUILD) return aggregateRhythm(await loadStaticAtlas())
     return statsApi.rhythm(buildParams({ publicOnly: opts.publicOnly }))
+  },
+
+  async getRoutes(opts = {}) {
+    if (IS_PUBLIC_BUILD) return aggregateRoutes(await loadStaticAtlas(), opts.year)
+    return statsApi.routes(buildParams(opts))
+  },
+
+  async getScores(opts = {}) {
+    if (IS_PUBLIC_BUILD) return aggregateScores(await loadStaticAtlas())
+    return statsApi.scores(buildParams(opts))
   },
 }

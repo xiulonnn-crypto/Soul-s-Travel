@@ -1,7 +1,20 @@
-// Pure JS aggregation helpers for static Pages mode (mirrors backend RULE-001 ~ RULE-005).
+// Pure JS aggregation helpers for static Pages mode (mirrors backend RULE-001 ~ RULE-007).
 const TOTAL_WORLD_COUNTRIES = 195
+const EARTH_RADIUS_KM = 6371
+const EARTH_CIRCUMFERENCE_KM = 40075
 const PENDING = '[待确认]'
 const DAY_MS = 86400000
+
+export function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = d => (d * Math.PI) / 180
+  const p1 = toRad(lat1)
+  const p2 = toRad(lat2)
+  const dp = toRad(lat2 - lat1)
+  const dl = toRad(lng2 - lng1)
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)))
+  return EARTH_RADIUS_KM * c
+}
 
 function parseUtcDate(iso) {
   if (!iso || typeof iso !== 'string') return null
@@ -80,6 +93,7 @@ export function aggregateOverview(atlasData, year = null) {
   }
 
   const dates = trips.map(t => t.start_date).filter(Boolean).sort()
+  const routes = aggregateRoutes(atlasData, year)
   const summaryExp = atlasData?.summary_expenses || {}
   const isAll = year == null || year === '' || year === 'all'
   const totalExpense = (isAll && allTrips.length >= 2) ? (summaryExp.total_expense ?? 0) : null
@@ -94,6 +108,9 @@ export function aggregateOverview(atlasData, year = null) {
     total_countries: countries.size,
     total_cities: cities.size,
     total_continents: continents.size,
+    total_km: routes.total_km,
+    earth_laps: routes.earth_laps,
+    has_estimated_km: routes.has_estimated,
     total_expense: totalExpense,
     avg_expense_per_trip: avgExpense,
     avg_score: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null,
@@ -114,6 +131,7 @@ export function aggregateDestinations(atlasData, year = null) {
   const countryCont = new Map()
   const countryCities = new Map()
   const countryTrips = new Map()
+  const countryFirstVisit = new Map()
 
   for (const trip of trips) {
     const valid = sightseeingLegs(trip)
@@ -137,6 +155,10 @@ export function aggregateDestinations(atlasData, year = null) {
 
     for (const country of seenCountries) {
       countryCounts.set(country, (countryCounts.get(country) || 0) + 1)
+      const prevFirst = countryFirstVisit.get(country)
+      if (trip.start_date && (!prevFirst || trip.start_date < prevFirst)) {
+        countryFirstVisit.set(country, trip.start_date)
+      }
       const cont = countryCont.get(country) || '其他'
       if (!contCountries.has(cont)) contCountries.set(cont, new Set())
       contCountries.get(cont).add(country)
@@ -166,13 +188,18 @@ export function aggregateDestinations(atlasData, year = null) {
 
   const countries = [...countryCounts.entries()].sort((a, b) => b[1] - a[1])
   const cities = [...cityCounts.entries()].sort((a, b) => b[1] - a[1])
-  const countryDetails = countries.map(([country, visitCount]) => ({
-    country,
-    continent: countryCont.get(country) || '其他',
-    visit_count: visitCount,
-    cities: countryCities.get(country) || [],
-    trips: countryTrips.get(country) || [],
-  }))
+  const countryDetails = countries.map(([country, visitCount]) => {
+    const firstDate = countryFirstVisit.get(country) || null
+    return {
+      country,
+      continent: countryCont.get(country) || '其他',
+      visit_count: visitCount,
+      first_visit_date: firstDate,
+      first_visit_ym: firstDate ? firstDate.slice(0, 7).replace('-', '.') : null,
+      cities: countryCities.get(country) || [],
+      trips: countryTrips.get(country) || [],
+    }
+  })
 
   return { countries, cities, by_continent: byContinent, country_details: countryDetails }
 }
@@ -365,13 +392,129 @@ export function listPublicTrips(atlasData, { year = null, search = '' } = {}) {
     })
 }
 
+export function aggregateRoutes(atlasData, year = null) {
+  const isAll = year == null || year === '' || year === 'all'
+  const trips = filterCompletedTrips(atlasData?.trips || [], year)
+  const homeCity = atlasData?.profile?.home_city || '北京'
+  const rawHome = atlasData?.profile?.home_coord
+  const homeCoord = Array.isArray(rawHome) && rawHome.length === 2 ? rawHome : [116.4074, 39.9042]
+  const homeNode = { city: homeCity, country: '中国', lat: homeCoord[1], lng: homeCoord[0], estimated: false }
+
+  let totalKm = 0
+  let hasEstimated = false
+  const segMap = new Map()
+  const cityMap = new Map()
+
+  for (const trip of trips) {
+    const stops = []
+    for (const leg of sightseeingLegs(trip)) {
+      if (typeof leg.lat !== 'number' || typeof leg.lng !== 'number') continue
+      if (leg.coord_estimated) hasEstimated = true
+      const city = leg.city && leg.city !== PENDING ? leg.city : leg.country
+      const prev = stops[stops.length - 1]
+      if (prev && prev.city === city && prev.country === leg.country) continue
+      stops.push({
+        city,
+        country: leg.country,
+        continent: leg.continent || '其他',
+        lat: leg.lat,
+        lng: leg.lng,
+        estimated: Boolean(leg.coord_estimated),
+      })
+    }
+    if (!stops.length) continue
+    for (const st of stops) {
+      const ck = `${st.city}|${st.country}`
+      if (!cityMap.has(ck)) cityMap.set(ck, { ...st, visits: 0 })
+      cityMap.get(ck).visits += 1
+    }
+    const chain = [homeNode, ...stops, homeNode]
+    let tripKm = 0
+    for (let i = 0; i < chain.length - 1; i += 1) {
+      const a = chain[i]
+      const b = chain[i + 1]
+      if (a.city === b.city && a.country === b.country) continue
+      const d = haversineKm(a.lat, a.lng, b.lat, b.lng)
+      if (d < 1) continue
+      tripKm += d
+      const ka = `${a.city}|${a.country}`
+      const kb = `${b.city}|${b.country}`
+      const pairKey = ka <= kb ? `${ka}__${kb}` : `${kb}__${ka}`
+      if (!segMap.has(pairKey)) {
+        segMap.set(pairKey, {
+          from_city: a.city,
+          to_city: b.city,
+          from_country: a.country,
+          to_country: b.country,
+          from_coord: [a.lng, a.lat],
+          to_coord: [b.lng, b.lat],
+          km: Math.round(d),
+          is_international: Boolean(a.country && b.country && a.country !== b.country),
+          estimated: Boolean(a.estimated || b.estimated),
+          count: 0,
+          trip_ids: [],
+        })
+      }
+      const entry = segMap.get(pairKey)
+      entry.count += 1
+      if (!entry.trip_ids.includes(trip.id)) entry.trip_ids.push(trip.id)
+    }
+    totalKm += Math.round(tripKm)
+  }
+
+  return {
+    year: isAll ? null : Number(year),
+    home_city: homeCity,
+    home_coord: homeCoord,
+    total_km: totalKm,
+    earth_laps: Math.round((totalKm / EARTH_CIRCUMFERENCE_KM) * 10) / 10,
+    has_estimated: hasEstimated,
+    trip_count: trips.length,
+    segments: [...segMap.values()].sort((a, b) => b.count - a.count || b.km - a.km),
+    city_points: [...cityMap.values()].sort((a, b) => b.visits - a.visits),
+  }
+}
+
+export function aggregateScores(atlasData) {
+  const allTrips = filterCompletedTrips(atlasData?.trips || [], null)
+  const rated = allTrips
+    .map(t => t.evaluation_score ?? t.public_evaluation?.overall_score)
+    .filter(s => typeof s === 'number')
+  return {
+    historical_avg: rated.length ? Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10 : null,
+    rated_count: rated.length,
+    by_trip: [],
+    by_year: [],
+  }
+}
+
 export function getPublicTripById(atlasData, id) {
   const numId = Number(id)
-  const trip = (atlasData?.trips || []).find(t => Number(t.id) === numId && t.status === 'completed')
+  const allTrips = filterCompletedTrips(atlasData?.trips || [], null)
+  const trip = allTrips.find(t => Number(t.id) === numId)
   if (!trip) return null
+  const scores = aggregateScores(atlasData)
+  const route = aggregateRoutes({ ...atlasData, trips: [trip] }, null)
+  const orderedPoints = []
+  for (const leg of sightseeingLegs(trip)) {
+    if (typeof leg.lat !== 'number' || typeof leg.lng !== 'number') continue
+    const city = leg.city && leg.city !== PENDING ? leg.city : leg.country
+    const prev = orderedPoints[orderedPoints.length - 1]
+    if (prev && prev.city === city && prev.country === leg.country) continue
+    orderedPoints.push({
+      city,
+      country: leg.country,
+      lat: leg.lat,
+      lng: leg.lng,
+      estimated: Boolean(leg.coord_estimated),
+      is_home: false,
+    })
+  }
   return {
     ...trip,
     destination_label: tripDestinationLabel(trip),
     evaluation_score: trip.evaluation_score ?? trip.public_evaluation?.overall_score ?? null,
+    historical_avg_score: scores.historical_avg,
+    route: orderedPoints.length ? { ...route, points: orderedPoints } : null,
   }
 }

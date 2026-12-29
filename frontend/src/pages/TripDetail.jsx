@@ -7,6 +7,7 @@ import { dataClient } from '../services/dataClient'
 import { useViewMode } from '../context/viewMode'
 import ExpenseTable from '../components/ExpenseTable'
 import TripEvaluation from '../components/TripEvaluation'
+import MiniRouteMap from '../components/MiniRouteMap'
 import { CHART_COLORS, EXPENSE_COLORS } from '../utils/chartPalette'
 import './TripDetail.css'
 
@@ -16,6 +17,12 @@ function DayBlock({ day }) {
   return (
     <div className="day-block">
       <div className="day-anchor">📅 Day {day.day_number} · {day.date}</div>
+      {day.highlights && (
+        <div className="day-highlight-callout">
+          <span className="day-highlight-kicker">高光</span>
+          <span>{day.highlights}</span>
+        </div>
+      )}
       <div className="day-items-list">
         {(day.transport || []).map((t, i) => (
           <div key={`t${i}`} className="day-item">
@@ -112,7 +119,7 @@ export default function TripDetail() {
   const routeCities = (trip.legs || [])
     .filter(leg => leg.is_sightseeing !== false && leg.city && leg.city !== '[待确认]')
     .map(leg => leg.city)
-  const uniqueRoute = routeCities.filter((c, i) => routeCities.indexOf(c) === i)
+  const uniqueRoute = routeCities.filter((c, i) => i === 0 || c !== routeCities[i - 1])
 
   const handleShare = async () => {
     const { share_token } = await tripApi.createShare(trip.id)
@@ -137,19 +144,7 @@ export default function TripDetail() {
 
   const itineraryTab = (
     <div className="detail-itinerary">
-      {uniqueRoute.length > 0 && (
-        <div className="card detail-route-card">
-          <div className="atlas-eyebrow" style={{ marginBottom: 10 }}>ROUTE OVERVIEW（有效游览路线）</div>
-          <div className="detail-route-chain">
-            {uniqueRoute.map((city, i) => (
-              <span key={`${city}-${i}`} className="detail-route-step">
-                <span className="detail-route-pill">{i + 1}. {city}</span>
-                {i < uniqueRoute.length - 1 && <span className="detail-route-arrow">→</span>}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      <MiniRouteMap route={trip.route} fallbackCities={uniqueRoute} />
       {(trip.legs || []).map((leg, i) => (
         <div key={leg.id ?? i} className="leg-section card">
           <div className="leg-header">
@@ -204,9 +199,21 @@ export default function TripDetail() {
             </div>
           </div>
           {trip.evaluation_score != null && (
-            <div className="detail-score-stamp">
-              <span className="atlas-num">{trip.evaluation_score}</span>
-              <small>SCORE</small>
+            <div className="detail-stamp-wrap">
+              <div className="detail-score-stamp">
+                <span className="atlas-num">{trip.evaluation_score}</span>
+                <small>SCORE</small>
+              </div>
+              {trip.historical_avg_score != null && (() => {
+                const diff = Math.round((trip.evaluation_score - trip.historical_avg_score) * 10) / 10
+                const tone = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat')
+                const text = diff > 0 ? `较历史均分 +${diff}` : (diff < 0 ? `较历史均分 ${diff}` : '持平历史均分')
+                return (
+                  <div className={`detail-avg-compare ${tone}`}>
+                    {text}（均 {trip.historical_avg_score}）
+                  </div>
+                )
+              })()}
             </div>
           )}
         </div>

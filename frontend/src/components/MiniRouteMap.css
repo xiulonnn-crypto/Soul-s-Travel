@@ -1,0 +1,45 @@
+.mini-route-card {
+  margin-bottom: 16px;
+  padding: 18px 22px;
+}
+
+.mini-route-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mini-route-km {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold-dark, #a4773d);
+}
+
+.mini-route-est {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted, #81796d);
+}
+
+.mini-route-canvas {
+  width: 100%;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid #e7dfd1;
+  overflow: hidden;
+  background: #faf7f0;
+}
+
+.mini-route-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+}
+
+@media (max-width: 720px) {
+  .mini-route-card { padding: 14px 14px; }
+}

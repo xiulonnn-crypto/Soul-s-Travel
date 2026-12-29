@@ -1,0 +1,35 @@
+.poster-preview-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 16px;
+  background: #ece5d8;
+  border: 1px solid #dfd3bf;
+}
+
+.poster-preview-img {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 3 / 4;
+  display: block;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(69, 54, 34, 0.16);
+}
+
+.poster-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.poster-note {
+  font-size: 11px;
+  color: #81796d;
+}
+
+.poster-actions {
+  display: flex;
+  gap: 8px;
+}

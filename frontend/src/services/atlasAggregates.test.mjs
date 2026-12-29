@@ -5,7 +5,11 @@ import {
   aggregateExpenses,
   aggregateHighlights,
   aggregateRhythm,
+  aggregateRoutes,
+  aggregateScores,
+  haversineKm,
   listPublicTrips,
+  getPublicTripById,
 } from './atlasAggregates.js'
 
 const SAMPLE = {
@@ -89,5 +93,45 @@ const list = listPublicTrips(SAMPLE, { search: '奈良' })
 assert.equal(list.length, 1)
 assert.equal(list[0].id, 2)
 assert.equal('total_expense' in list[0], false)
+
+// Phase 2: Haversine golden case (Beijing <-> Tokyo ~2,095 km one-way)
+const bjTokyo = haversineKm(39.90, 116.40, 35.68, 139.69)
+assert.ok(bjTokyo >= 2085 && bjTokyo <= 2105, `Expected ~2095 km, got ${bjTokyo}`)
+
+// Phase 2: First visit date for Passport Stamps
+assert.equal(dest.country_details[0].first_visit_date, '2019-04-27')
+assert.equal(dest.country_details[0].first_visit_ym, '2019.04')
+
+// Phase 2: Routes aggregation & ordered points on trip detail
+const WITH_COORDS = {
+  ...SAMPLE,
+  profile: { ...SAMPLE.profile, home_coord: [116.4074, 39.9042] },
+  trips: [
+    {
+      ...SAMPLE.trips[1],
+      legs: [
+        { city: '大阪', country: '日本', continent: '亚洲', is_sightseeing: true, lat: 34.6937, lng: 135.5023 },
+        { city: '多哈', country: '卡塔尔', continent: '亚洲', is_sightseeing: false, lat: 25.2854, lng: 51.5310 },
+        { city: '奈良', country: '日本', continent: '亚洲', is_sightseeing: true, lat: 34.6851, lng: 135.8048 },
+        { city: '无坐标城', country: '未知', continent: '其他', is_sightseeing: true },
+        { city: '首尔', country: '韩国', continent: '亚洲', is_sightseeing: true, lat: 37.5665, lng: 126.9780 },
+      ],
+    },
+  ],
+}
+const rt = aggregateRoutes(WITH_COORDS)
+assert.ok(rt.total_km > 3500 && rt.total_km < 5000, `Unexpected total_km: ${rt.total_km}`)
+assert.equal(rt.segments.length, 4)
+assert.equal(rt.city_points.length, 3)
+
+const detail = getPublicTripById(WITH_COORDS, 2)
+assert.deepEqual(detail.route.points.map(p => p.city), ['大阪', '奈良', '首尔'])
+assert.equal(detail.historical_avg_score, 91)
+
+const sc = aggregateScores(SAMPLE)
+assert.equal(sc.rated_count, 3)
+assert.equal(sc.historical_avg, 90.3)
+assert.deepEqual(sc.by_trip, [])
+assert.deepEqual(sc.by_year, [])
 
 console.log('All atlasAggregates tests passed.')

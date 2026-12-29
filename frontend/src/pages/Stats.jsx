@@ -5,6 +5,7 @@ import { CategoryPie, TripExpenseBar, PerDayTrend, DestinationRank, YearExpenseB
 import MonthDistribution from '../components/stats/MonthDistribution'
 import CompanionPie from '../components/stats/CompanionPie'
 import CountryExpenseBar from '../components/stats/CountryExpenseBar'
+import ScoreEvolutionChart from '../components/stats/ScoreEvolutionChart'
 import './Stats.css'
 
 function Section({ title, desc, children }) {
@@ -35,6 +36,7 @@ export default function Stats() {
     destinations: null,
     expenses: null,
     timeline: null,
+    scores: null,
   })
 
   useEffect(() => {
@@ -45,10 +47,11 @@ export default function Stats() {
       dataClient.getDestinations(opts),
       dataClient.getExpenses(opts),
       dataClient.getTimeline(opts),
+      isPublicView ? Promise.resolve(null) : dataClient.getScores(opts),
     ])
-      .then(([overview, destinations, expenses, timeline]) => {
+      .then(([overview, destinations, expenses, timeline, scores]) => {
         if (cancelled) return
-        setState({ loading: false, error: null, overview, destinations, expenses, timeline })
+        setState({ loading: false, error: null, overview, destinations, expenses, timeline, scores })
       })
       .catch(err => {
         if (cancelled) return
@@ -91,7 +94,7 @@ export default function Stats() {
     )
   }
 
-  const { overview, destinations, expenses, timeline } = state
+  const { overview, destinations, expenses, timeline, scores } = state
   const totalTrips = overview?.total_trips || 0
   const companionList = timeline?.by_companion || []
   const withCompany = companionList
@@ -191,38 +194,45 @@ export default function Stats() {
       </Section>
 
       {isPrivate ? (
-        <Section title="单程财务洞察（仅本地私有）" desc="展示预览与 Pages 公开模式自动隐藏且不导出">
-          <div className="chart-row">
+        <>
+          <Section title="历年五维评分进化（仅本地私有）" desc="追踪行程节奏、住宿、交通、景点与性价比随时间的变化">
             <div className="chart-card">
-              <h3 className="chart-card-title">各旅行花费对比</h3>
-              {expenses?.by_trip?.length ? (
-                <TripExpenseBar data={expenses.by_trip} />
-              ) : (
-                <div className="stats-empty">暂无单程花费数据</div>
-              )}
+              <ScoreEvolutionChart data={scores} />
+            </div>
+          </Section>
+          <Section title="单程财务洞察（仅本地私有）" desc="展示预览与 Pages 公开模式自动隐藏且不导出">
+            <div className="chart-row">
+              <div className="chart-card">
+                <h3 className="chart-card-title">各旅行花费对比</h3>
+                {expenses?.by_trip?.length ? (
+                  <TripExpenseBar data={expenses.by_trip} />
+                ) : (
+                  <div className="stats-empty">暂无单程花费数据</div>
+                )}
+              </div>
+              <div className="chart-card">
+                <h3 className="chart-card-title">人均日消费趋势</h3>
+                {expenses?.per_day_trend?.length ? (
+                  <PerDayTrend data={expenses.per_day_trend} />
+                ) : (
+                  <div className="stats-empty">暂无趋势数据</div>
+                )}
+              </div>
             </div>
             <div className="chart-card">
-              <h3 className="chart-card-title">人均日消费趋势</h3>
-              {expenses?.per_day_trend?.length ? (
-                <PerDayTrend data={expenses.per_day_trend} />
+              <h3 className="chart-card-title">各国花费 Top（按主目的地归属）</h3>
+              {expenses?.by_country?.length ? (
+                <CountryExpenseBar data={expenses.by_country} />
               ) : (
-                <div className="stats-empty">暂无趋势数据</div>
+                <div className="stats-empty">暂无国家花费数据</div>
               )}
             </div>
-          </div>
-          <div className="chart-card">
-            <h3 className="chart-card-title">各国花费 Top（按主目的地归属）</h3>
-            {expenses?.by_country?.length ? (
-              <CountryExpenseBar data={expenses.by_country} />
-            ) : (
-              <div className="stats-empty">暂无国家花费数据</div>
-            )}
-          </div>
-        </Section>
+          </Section>
+        </>
       ) : (
         <section className="atlas-paper stats-private-notice">
-          <strong>🔒 单程金额对比、各国花费榜与人均日趋势已隐藏</strong>
-          <p>当前处于「展示预览 / Pages 公开页」模式，上述单程敏感图表不会渲染，也不会写入静态导出文件。</p>
+          <strong>🔒 单程金额对比、各国花费榜、评分进化与人均日趋势已隐藏</strong>
+          <p>当前处于「展示预览 / Pages 公开页」模式，上述敏感明细图表不会渲染，也不会写入静态导出文件。</p>
         </section>
       )}
     </div>

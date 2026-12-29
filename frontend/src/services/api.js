@@ -22,6 +22,8 @@ export const statsApi = {
   highlights: (params) => api.get('/stats/highlights', { params }).then(r => r.data),
   timeline: (params) => api.get('/stats/timeline', { params }).then(r => r.data),
   rhythm: (params) => api.get('/stats/rhythm', { params }).then(r => r.data),
+  routes: (params) => api.get('/stats/routes', { params }).then(r => r.data),
+  scores: (params) => api.get('/stats/scores', { params }).then(r => r.data),
 }
 
 export const shareApi = {

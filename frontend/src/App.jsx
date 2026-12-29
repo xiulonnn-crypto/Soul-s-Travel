@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { ConfigProvider } from 'antd'
+import { ConfigProvider, App as AntApp } from 'antd'
 import { ViewModeProvider } from './context/ViewModeContext'
 import { IS_PUBLIC_BUILD } from './context/viewMode'
 import Layout from './components/Layout'
@@ -14,6 +14,7 @@ import ShareView from './pages/ShareView'
 export default function App() {
   return (
     <ConfigProvider theme={{ token: { colorPrimary: '#a4773d', colorText: '#28251f', colorTextSecondary: '#81796d', colorBgContainer: '#fffdf9', colorBorder: '#ded5c7', borderRadius: 12, fontFamily: "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif" } }}>
+    <AntApp>
     <ViewModeProvider>
     <BrowserRouter>
       <Routes>
@@ -35,6 +36,7 @@ export default function App() {
       </Routes>
     </BrowserRouter>
     </ViewModeProvider>
+    </AntApp>
     </ConfigProvider>
   )
 }

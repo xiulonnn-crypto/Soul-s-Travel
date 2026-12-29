@@ -23,16 +23,22 @@ export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) 
   )
   const [rows, setRows] = useState([])
   const [wasOpen, setWasOpen] = useState(false)
+  const [seededFromData, setSeededFromData] = useState(false)
   const [drafting, setDrafting] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  // Only seed rows when drawer transitions from closed -> open so background refreshes never discard edits.
+  // Seed when opening, and allow one-time re-seed on cold-start deep links once trips arrive.
   if (open && !wasOpen) {
     setRows(completed.map(toRow))
     setWasOpen(true)
+    setSeededFromData(completed.length > 0)
+  } else if (open && wasOpen && !seededFromData && completed.length > 0) {
+    setRows(completed.map(toRow))
+    setSeededFromData(true)
   }
   if (!open && wasOpen) {
     setWasOpen(false)
+    setSeededFromData(false)
   }
 
   const updateRow = (id, patch) => {

@@ -1,12 +1,20 @@
+import json
 from collections import Counter, defaultdict
 from datetime import timedelta
 from flask import Blueprint, jsonify, request
 from database import get_session
-from models import Trip
+from models import Trip, UserProfile
 from services.continent_map import get_continent, TOTAL_WORLD_COUNTRIES
 from services.evaluator import is_sightseeing_leg
+from services.geo import EARTH_CIRCUMFERENCE_KM, compute_trip_route, resolve_home_coord
 
 stats_bp = Blueprint("stats", __name__)
+
+
+def _get_home_city(session):
+    profile = session.query(UserProfile).first()
+    city = (profile.home_city or "").strip() if profile else ""
+    return city or "北京"
 
 
 PENDING_PLACEHOLDER = "[待确认]"
@@ -120,6 +128,16 @@ def overview():
         rated_scores = [t.evaluation.overall_score for t in trips if t.evaluation]
         avg_score = round(sum(rated_scores) / len(rated_scores), 1) if rated_scores else None
 
+        home_city = _get_home_city(session)
+        total_km = 0
+        has_estimated_km = False
+        for t in trips:
+            rt = compute_trip_route(_valid_sightseeing_legs(t), home_city)
+            total_km += rt["total_km"]
+            if rt["has_estimated"]:
+                has_estimated_km = True
+        earth_laps = round(total_km / EARTH_CIRCUMFERENCE_KM, 1)
+
         first_trip_date = min((t.start_date for t in trips), default=None)
         last_trip_date = max((t.start_date for t in trips), default=None)
         world_coverage = round(len(countries) / TOTAL_WORLD_COUNTRIES * 100, 1)
@@ -133,6 +151,9 @@ def overview():
             "total_countries": len(countries),
             "total_cities": len(cities),
             "total_continents": len([c for c in continents if c != "其他"]),
+            "total_km": total_km,
+            "earth_laps": earth_laps,
+            "has_estimated_km": has_estimated_km,
             "total_expense": total_expense,
             "avg_expense_per_trip": avg_expense,
             "avg_score": avg_score,
@@ -159,6 +180,7 @@ def destinations():
         continent_trips = Counter()
         country_cities = defaultdict(list)
         country_trip_records = defaultdict(list)
+        country_first_visit = {}
 
         for trip in sorted(trips, key=lambda t: t.start_date, reverse=True):
             trip_countries = _trip_countries(trip)
@@ -179,6 +201,9 @@ def destinations():
 
             for country in trip_countries:
                 country_counts[country] = country_counts.get(country, 0) + 1
+                prev_first = country_first_visit.get(country)
+                if prev_first is None or trip.start_date < prev_first:
+                    country_first_visit[country] = trip.start_date
                 cont = get_continent(country)
                 continent_countries[cont].add(country)
                 trip_continents_seen.add(cont)
@@ -216,6 +241,8 @@ def destinations():
                 "country": country,
                 "continent": get_continent(country),
                 "visit_count": count,
+                "first_visit_date": country_first_visit[country].isoformat() if country in country_first_visit else None,
+                "first_visit_ym": country_first_visit[country].strftime("%Y.%m") if country in country_first_visit else None,
                 "cities": country_cities[country],
                 "trips": country_trip_records[country],
             }
@@ -535,6 +562,167 @@ def rhythm_matrix():
             "max_year": max_year,
             "cells": cells,
             "total_days_inclusive": total_days,
+        })
+    finally:
+        session.close()
+
+
+@stats_bp.route("/api/stats/routes")
+def route_stats():
+    """航线弧线与累计跨越里程（RULE-007）。"""
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
+    session = get_session()
+    try:
+        home_city = _get_home_city(session)
+        resolved_home, home_coord, _ = resolve_home_coord(home_city)
+        trips = _completed_trips(session, year=year, public_only=public_only)
+
+        total_km = 0
+        has_estimated = bool(home_coord["estimated"])
+        seg_map = {}
+        city_map = {}
+
+        for trip in trips:
+            rt = compute_trip_route(_valid_sightseeing_legs(trip), resolved_home)
+            total_km += rt["total_km"]
+            if rt["has_estimated"]:
+                has_estimated = True
+
+            for pt in rt["points"]:
+                ck = (pt["city"], pt["country"])
+                if ck not in city_map:
+                    city_map[ck] = {
+                        "city": pt["city"],
+                        "country": pt["country"],
+                        "continent": get_continent(pt["country"]),
+                        "lat": pt["lat"],
+                        "lng": pt["lng"],
+                        "visits": 0,
+                        "estimated": pt["estimated"],
+                    }
+                city_map[ck]["visits"] += 1
+
+            for seg in rt["segments"]:
+                a_key = (seg["from_city"], seg["from_country"])
+                b_key = (seg["to_city"], seg["to_country"])
+                pair_key = (a_key, b_key) if a_key <= b_key else (b_key, a_key)
+                if pair_key not in seg_map:
+                    seg_map[pair_key] = {
+                        "from_city": seg["from_city"],
+                        "to_city": seg["to_city"],
+                        "from_country": seg["from_country"],
+                        "to_country": seg["to_country"],
+                        "from_coord": seg["from_coord"],
+                        "to_coord": seg["to_coord"],
+                        "km": seg["km"],
+                        "is_international": seg["is_international"],
+                        "estimated": seg["estimated"],
+                        "count": 0,
+                        "trip_ids": [],
+                    }
+                entry = seg_map[pair_key]
+                entry["count"] += 1
+                if trip.id not in entry["trip_ids"]:
+                    entry["trip_ids"].append(trip.id)
+
+        earth_laps = round(total_km / EARTH_CIRCUMFERENCE_KM, 1)
+        return jsonify({
+            "year": year,
+            "home_city": resolved_home,
+            "home_coord": [home_coord["lng"], home_coord["lat"]],
+            "total_km": total_km,
+            "earth_laps": earth_laps,
+            "has_estimated": has_estimated,
+            "trip_count": len(trips),
+            "segments": sorted(seg_map.values(), key=lambda x: (-x["count"], -x["km"])),
+            "city_points": sorted(city_map.values(), key=lambda x: -x["visits"]),
+        })
+    finally:
+        session.close()
+
+
+_SCORE_DIMS = ("pace", "accommodation", "transport", "attractions", "cost")
+
+
+def _extract_dim_scores(evaluation):
+    out = {}
+    if not evaluation or not evaluation.evaluation_data:
+        return out
+    try:
+        parsed = json.loads(evaluation.evaluation_data)
+    except (json.JSONDecodeError, TypeError):
+        return out
+    dims = parsed.get("dimensions") or {}
+    for key in _SCORE_DIMS:
+        dim = dims.get(key)
+        if isinstance(dim, dict) and isinstance(dim.get("score"), (int, float)):
+            out[key] = float(dim["score"])
+    return out
+
+
+@stats_bp.route("/api/stats/scores")
+def score_evolution():
+    """历年五维评分进化折线（REQ-015：详细折线仅私有工作台返回）。"""
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
+    session = get_session()
+    try:
+        all_trips = _completed_trips(session, year=None, public_only=public_only)
+        all_rated = [t.evaluation.overall_score for t in all_trips if t.evaluation is not None]
+        historical_avg = round(sum(all_rated) / len(all_rated), 1) if all_rated else None
+
+        if public_only:
+            return jsonify({
+                "historical_avg": historical_avg,
+                "rated_count": len(all_rated),
+                "by_trip": [],
+                "by_year": [],
+            })
+
+        trips = [t for t in all_trips if year is None or t.start_date.year == year]
+        by_trip = []
+        year_buckets = defaultdict(lambda: defaultdict(list))
+
+        for t in sorted(trips, key=lambda x: x.start_date):
+            if t.evaluation is None:
+                continue
+            dim_scores = _extract_dim_scores(t.evaluation)
+            row = {
+                "trip_id": t.id,
+                "title": t.title,
+                "start_date": t.start_date.isoformat(),
+                "year": t.start_date.year,
+                "overall": t.evaluation.overall_score,
+            }
+            year_buckets[t.start_date.year]["overall"].append(float(t.evaluation.overall_score))
+            for key in _SCORE_DIMS:
+                if key in dim_scores:
+                    row[key] = round(dim_scores[key], 1)
+                    year_buckets[t.start_date.year][key].append(dim_scores[key])
+            by_trip.append(row)
+
+        by_year = []
+        for yr in sorted(year_buckets.keys()):
+            bucket = year_buckets[yr]
+            item = {
+                "year": yr,
+                "trip_count": len(bucket["overall"]),
+                "overall": round(sum(bucket["overall"]) / len(bucket["overall"]), 1),
+            }
+            for key in _SCORE_DIMS:
+                vals = bucket.get(key)
+                if vals:
+                    item[key] = round(sum(vals) / len(vals), 1)
+            by_year.append(item)
+
+        return jsonify({
+            "historical_avg": historical_avg,
+            "rated_count": len(all_rated),
+            "by_trip": by_trip,
+            "by_year": by_year,
         })
     finally:
         session.close()

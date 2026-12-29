@@ -86,6 +86,7 @@ function computeLabelPlacements(pins, view, containerW, containerH) {
           placedBoxes.filter(b => rectsOverlap(box, b, 3)).length +
           dotBoxes.filter(b => rectsOverlap(box, b, 1)).length
         if (overlapCount === 0) {
+          bestOverlap = 0
           chosen = { dx, dy, align, needsLeader: r > 20, box }
           break
         }
@@ -94,7 +95,7 @@ function computeLabelPlacements(pins, view, containerW, containerH) {
           chosen = { dx, dy, align, needsLeader: r > 20, box }
         }
       }
-      if (chosen && bestOverlap === Infinity) break
+      if (bestOverlap === 0) break
     }
     if (!chosen) {
       // Clamp fallback placement strictly inside container bounds.
@@ -162,9 +163,24 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&
 
 export { CONTINENT_COLORS }
 
+function tintHex(hex, alpha = 0.42) {
+  const clean = String(hex || '').replace('#', '')
+  if (clean.length !== 6) return 'rgba(164, 119, 61, 0.35)'
+  const r = parseInt(clean.slice(0, 2), 16)
+  const g = parseInt(clean.slice(2, 4), 16)
+  const b = parseInt(clean.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+}
+
 export default function WorldFootprintMap({
   countries = [],
   byContinent = [],
+  routes = null,
+  mapMode = 'pins',
   selectedCountry = null,
   onSelectCountry,
 }) {
@@ -188,10 +204,21 @@ export default function WorldFootprintMap({
   }, [])
 
   const isCompact = size.w < 640
+  const reduceMotion = useMemo(() => prefersReducedMotion(), [])
 
   const continentByCountry = useMemo(() => new Map(
     byContinent.flatMap(item => item.countries.map(country => [country, item.continent]))
   ), [byContinent])
+
+  const countryVisitsMap = useMemo(() => new Map(countries), [countries])
+
+  const englishToZh = useMemo(() => {
+    const m = new Map()
+    for (const [name] of countries) {
+      if (name !== '中国') m.set(toEnglishCountry(name), name)
+    }
+    return m
+  }, [countries])
 
   const pins = useMemo(() => countries.map(([name, visits]) => {
     const english = toEnglishCountry(name)
@@ -199,7 +226,7 @@ export default function WorldFootprintMap({
     return coord ? { name, value: [...coord, visits], continent: continentByCountry.get(name) || '其他' } : null
   }).filter(Boolean), [countries, continentByCountry])
 
-  // China remains in the footprint list but is intentionally omitted from the map.
+  // China remains in the footprint list but is intentionally omitted from country pin markers.
   const mapPins = useMemo(() => pins.filter(pin => pin.name !== '中国'), [pins])
   const view = useMemo(() => viewForPins(mapPins), [mapPins])
   const labelPlacements = useMemo(
@@ -225,115 +252,285 @@ export default function WorldFootprintMap({
     [isCompact, mapPins, selectedCountry]
   )
 
-  const option = useMemo(() => ({
-    animationDuration: 550,
-    backgroundColor: 'transparent',
-    tooltip: {
-      trigger: 'item',
-      backgroundColor: CHART_COLORS.paper,
-      borderColor: CHART_COLORS.grid,
-      textStyle: { color: CHART_COLORS.ink, fontSize: 12 },
-      formatter: param => param.data?.value?.length === 3
-        ? `${escapeHtml(param.data.name)}<br/>到访 ${param.data.value[2]} 次 · 点击查看足迹`
-        : '',
+  const routeLines = useMemo(() => (routes?.segments || []).map(seg => ({
+    fromName: seg.from_city,
+    toName: seg.to_city,
+    coords: [seg.from_coord, seg.to_coord],
+    km: seg.km,
+    count: seg.count,
+    estimated: seg.estimated,
+    lineStyle: {
+      color: seg.is_international ? CHART_COLORS.ochre : CHART_COLORS.slate,
+      width: Math.min(2.6, 1.1 + (seg.count - 1) * 0.45),
+      opacity: seg.is_international ? 0.52 : 0.36,
+      curveness: seg.is_international ? 0.22 : 0.14,
     },
-    geo: {
-      map: 'travel-world',
-      roam: true,
-      silent: false,
-      center: view.center,
-      zoom: view.zoom,
-      scaleLimit: { min: 0.85, max: 5 },
+  })), [routes])
+
+  const routeCityDots = useMemo(() => (routes?.city_points || [])
+    .filter(pt => !(pt.city === routes?.home_city && pt.country === '中国'))
+    .map(pt => ({
+      name: pt.country,
+      city: pt.city,
+      visits: pt.visits,
+      continent: pt.continent,
+      estimated: pt.estimated,
+      value: [pt.lng, pt.lat, pt.visits],
       itemStyle: {
-        areaColor: '#EEE7DA',
+        color: CONTINENT_COLORS[pt.continent] || CHART_COLORS.ochre,
         borderColor: CHART_COLORS.paper,
-        borderWidth: 0.7,
-        decal: { symbol: 'circle', symbolSize: 1.5, color: '#C8BAA3', dashArrayX: [1, 5], dashArrayY: [1, 5] },
+        borderWidth: 1,
       },
-      emphasis: { itemStyle: { areaColor: '#e4d2b5' }, label: { show: false } },
-      select: { disabled: true },
-    },
-    series: [
-      {
-        type: 'scatter',
-        coordinateSystem: 'geo',
-        z: 5,
-        cursor: onSelectCountry ? 'pointer' : 'default',
-        symbolSize: (_val, params) => (params?.data?.name === selectedCountry ? 28 : 19),
-        tooltip: { show: false },
-        data: ringData,
-      },
-      {
+    })), [routes])
+
+  const homePinData = useMemo(() => {
+    if (!routes?.home_coord) return []
+    return [{
+      name: routes.home_city || '北京',
+      value: [...routes.home_coord, 0],
+      isHome: true,
+    }]
+  }, [routes])
+
+  const geoRegions = useMemo(() => {
+    if (mapMode !== 'choropleth') return []
+    return countries
+      .filter(([name]) => name !== '中国')
+      .map(([name, visits]) => {
+        const cont = continentByCountry.get(name) || '其他'
+        const base = CONTINENT_COLORS[cont] || CHART_COLORS.ochre
+        const isSel = name === selectedCountry
+        const alpha = isSel ? 0.72 : Math.min(0.62, 0.28 + (visits - 1) * 0.11)
+        return {
+          name: toEnglishCountry(name),
+          itemStyle: {
+            areaColor: tintHex(base, alpha),
+            borderColor: isSel ? CHART_COLORS.ochre : CHART_COLORS.paper,
+            borderWidth: isSel ? 1.8 : 0.8,
+          },
+          emphasis: {
+            itemStyle: { areaColor: tintHex(base, 0.76) },
+            label: { show: false },
+          },
+        }
+      })
+  }, [mapMode, countries, continentByCountry, selectedCountry])
+
+  const option = useMemo(() => {
+    const series = []
+    if (mapMode === 'routes') {
+      series.push(
+        {
+          type: 'lines',
+          coordinateSystem: 'geo',
+          z: 4,
+          effect: {
+            show: !reduceMotion,
+            period: 5,
+            trailLength: 0.28,
+            color: CHART_COLORS.ochre,
+            symbol: 'circle',
+            symbolSize: 3.5,
+          },
+          lineStyle: { curveness: 0.22 },
+          data: routeLines,
+        },
+        {
+          type: 'scatter',
+          coordinateSystem: 'geo',
+          z: 6,
+          cursor: onSelectCountry ? 'pointer' : 'default',
+          symbolSize: (_val, params) => (params?.data?.name === selectedCountry ? 11 : 6.5),
+          data: routeCityDots,
+        },
+        {
+          type: 'scatter',
+          coordinateSystem: 'geo',
+          z: 7,
+          symbol: 'diamond',
+          symbolSize: 12,
+          itemStyle: {
+            color: CHART_COLORS.paper,
+            borderColor: CHART_COLORS.ochre,
+            borderWidth: 2,
+          },
+          data: homePinData,
+        }
+      )
+    } else if (mapMode === 'choropleth') {
+      series.push({
         type: 'scatter',
         coordinateSystem: 'geo',
         z: 6,
         cursor: onSelectCountry ? 'pointer' : 'default',
-        symbolSize: (_val, params) => (params?.data?.name === selectedCountry ? 11 : 8),
+        symbolSize: (_val, params) => (params?.data?.name === selectedCountry ? 10 : 6),
         itemStyle: {
           color: params => CONTINENT_COLORS[params.data.continent] || CHART_COLORS.neutral,
-          shadowBlur: 5,
-          shadowColor: 'rgba(75, 54, 31, .25)',
+          borderColor: CHART_COLORS.paper,
+          borderWidth: 1,
         },
         data: mapPins,
-      },
-      {
-        type: 'custom',
-        coordinateSystem: 'geo',
-        z: 8,
-        silent: true,
-        data: visibleLabelPins.map(pin => pin.value),
-        renderItem: (params, api) => {
-          const pin = visibleLabelPins[params.dataIndex]
-          if (!pin) return null
-          const place = labelPlacements.get(pin.name) || { dx: 12, dy: -12, align: 'left', needsLeader: false }
-          const point = api.coord([api.value(0), api.value(1)])
-          const labelX = point[0] + place.dx
-          const labelY = point[1] + place.dy
-          const lineEndX = place.align === 'right' ? labelX + 3 : (place.align === 'left' ? labelX - 3 : labelX)
-          const color = CONTINENT_COLORS[pin.continent] || CHART_COLORS.neutral
-          const isSelected = pin.name === selectedCountry
-          const children = []
-          if (place.needsLeader) {
-            children.push({
-              type: 'line',
-              shape: { x1: point[0], y1: point[1], x2: lineEndX, y2: labelY },
-              style: { stroke: isSelected ? CHART_COLORS.ochre : color, lineWidth: isSelected ? 1.5 : 0.9, opacity: 0.65, fill: 'none' },
-            })
-          }
+      })
+    } else {
+      series.push(
+        {
+          type: 'scatter',
+          coordinateSystem: 'geo',
+          z: 5,
+          cursor: onSelectCountry ? 'pointer' : 'default',
+          symbolSize: (_val, params) => (params?.data?.name === selectedCountry ? 28 : 19),
+          tooltip: { show: false },
+          data: ringData,
+        },
+        {
+          type: 'scatter',
+          coordinateSystem: 'geo',
+          z: 6,
+          cursor: onSelectCountry ? 'pointer' : 'default',
+          symbolSize: (_val, params) => (params?.data?.name === selectedCountry ? 11 : 8),
+          itemStyle: {
+            color: params => CONTINENT_COLORS[params.data.continent] || CHART_COLORS.neutral,
+            shadowBlur: 5,
+            shadowColor: 'rgba(75, 54, 31, .25)',
+          },
+          data: mapPins,
+        },
+      )
+    }
+
+    series.push({
+      type: 'custom',
+      coordinateSystem: 'geo',
+      z: 8,
+      silent: true,
+      data: (mapMode === 'routes' && !isCompact)
+        ? mapPins.filter(pin => pin.name === selectedCountry).map(pin => pin.value)
+        : visibleLabelPins.map(pin => pin.value),
+      renderItem: (params, api) => {
+        const list = (mapMode === 'routes' && !isCompact)
+          ? mapPins.filter(pin => pin.name === selectedCountry)
+          : visibleLabelPins
+        const pin = list[params.dataIndex]
+        if (!pin) return null
+        const rawPlace = labelPlacements.get(pin.name) || { dx: 12, dy: -12, align: 'left', needsLeader: false }
+        const point = api.coord([api.value(0), api.value(1)])
+        // On narrow screens clamp leader offset close to the selected pin so lines never span half the map.
+        let dx = isCompact ? Math.max(-28, Math.min(28, rawPlace.dx)) : rawPlace.dx
+        let dy = isCompact ? Math.max(-24, Math.min(24, rawPlace.dy)) : rawPlace.dy
+        let align = rawPlace.align
+        if (isCompact) {
+          if (point[0] > size.w - 64) { dx = -16; align = 'right' }
+          else if (point[0] < 64) { dx = 16; align = 'left' }
+          else { align = 'center'; dx = 0; dy = point[1] < 36 ? 18 : -18 }
+        }
+        const labelX = point[0] + dx
+        const labelY = point[1] + dy
+        const lineEndX = align === 'right' ? labelX + 3 : (align === 'left' ? labelX - 3 : labelX)
+        const color = CONTINENT_COLORS[pin.continent] || CHART_COLORS.neutral
+        const isSelected = pin.name === selectedCountry
+        const children = []
+        if (rawPlace.needsLeader || isCompact) {
           children.push({
-            type: 'text',
-            style: {
-              text: pin.name,
-              x: labelX,
-              y: labelY,
-              align: place.align,
-              verticalAlign: 'middle',
-              fill: isSelected ? CHART_COLORS.ochre : CHART_COLORS.ink,
-              font: `${isSelected ? 700 : 600} 11px PingFang SC, Microsoft YaHei, sans-serif`,
-              stroke: CHART_COLORS.paper,
-              lineWidth: 4,
-              lineJoin: 'round',
-            },
+            type: 'line',
+            shape: { x1: point[0], y1: point[1], x2: lineEndX, y2: labelY },
+            style: { stroke: isSelected ? CHART_COLORS.ochre : color, lineWidth: isSelected ? 1.5 : 0.9, opacity: 0.65, fill: 'none' },
           })
-          return { type: 'group', children }
+        }
+        children.push({
+          type: 'text',
+          style: {
+            text: pin.name,
+            x: labelX,
+            y: labelY,
+            align,
+            verticalAlign: 'middle',
+            fill: isSelected ? CHART_COLORS.ochre : CHART_COLORS.ink,
+            font: `${isSelected ? 700 : 600} 11px PingFang SC, Microsoft YaHei, sans-serif`,
+            stroke: CHART_COLORS.paper,
+            lineWidth: 4,
+            lineJoin: 'round',
+          },
+        })
+        return { type: 'group', children }
+      },
+    })
+
+    return {
+      animationDuration: reduceMotion ? 0 : 550,
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'item',
+        backgroundColor: CHART_COLORS.paper,
+        borderColor: CHART_COLORS.grid,
+        textStyle: { color: CHART_COLORS.ink, fontSize: 12 },
+        formatter: param => {
+          if (param.seriesType === 'lines' && param.data?.km) {
+            const estSuffix = param.data.estimated ? '（估算）' : ''
+            return `${escapeHtml(param.data.fromName)} ↔ ${escapeHtml(param.data.toName)}<br/>航程约 ${param.data.km.toLocaleString()} km${estSuffix} · 往返/经过 ${param.data.count} 次`
+          }
+          if (param.data?.isHome) {
+            return `出发原点：${escapeHtml(param.data.name)}`
+          }
+          if (param.data?.city) {
+            return `${escapeHtml(param.data.city)}（${escapeHtml(param.data.name)}）<br/>到访 ${param.data.visits} 次 · 点击查看国家足迹`
+          }
+          if (param.data?.value?.length === 3) {
+            return `${escapeHtml(param.data.name)}<br/>到访 ${param.data.value[2]} 次 · 点击查看足迹`
+          }
+          if (param.componentType === 'geo' && param.name) {
+            const zh = englishToZh.get(param.name)
+            if (zh) {
+              return `${escapeHtml(zh)}<br/>到访 ${countryVisitsMap.get(zh) || 1} 次 · 点击查看足迹`
+            }
+          }
+          return ''
         },
       },
-    ],
-  }), [mapPins, ringData, visibleLabelPins, view, labelPlacements, selectedCountry, onSelectCountry])
+      geo: {
+        map: 'travel-world',
+        roam: true,
+        silent: false,
+        center: view.center,
+        zoom: view.zoom,
+        scaleLimit: { min: 0.85, max: 5 },
+        itemStyle: {
+          areaColor: '#EEE7DA',
+          borderColor: CHART_COLORS.paper,
+          borderWidth: 0.7,
+          decal: mapMode === 'choropleth'
+            ? undefined
+            : { symbol: 'circle', symbolSize: 1.5, color: '#C8BAA3', dashArrayX: [1, 5], dashArrayY: [1, 5] },
+        },
+        regions: geoRegions,
+        emphasis: { itemStyle: { areaColor: '#e4d2b5' }, label: { show: false } },
+        select: { disabled: true },
+      },
+      series,
+    }
+  }, [
+    mapMode, mapPins, ringData, visibleLabelPins, routeLines, routeCityDots,
+    homePinData, geoRegions, view, labelPlacements, selectedCountry, onSelectCountry,
+    isCompact, size.w, reduceMotion, englishToZh, countryVisitsMap,
+  ])
 
   const onEvents = useMemo(() => {
     if (!onSelectCountry) return undefined
     return {
       click: (params) => {
-        if (params?.seriesType === 'scatter' && params?.data?.name) {
+        if (params?.seriesType === 'scatter' && !params?.data?.isHome && params?.data?.name) {
           onSelectCountry(params.data.name)
+          return
+        }
+        if (params?.componentType === 'geo' && params?.name) {
+          const zh = englishToZh.get(params.name)
+          if (zh) onSelectCountry(zh)
         }
       },
     }
-  }, [onSelectCountry])
+  }, [onSelectCountry, englishToZh])
 
   return (
-    <div ref={wrapRef} style={{ height: '100%', width: '100%' }}>
+    <div ref={wrapRef} role="img" aria-label="世界旅行足迹交互地图" style={{ height: '100%', width: '100%' }}>
       <ReactECharts
         option={option}
         onEvents={onEvents}

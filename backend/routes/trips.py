@@ -2,9 +2,10 @@ import json
 from datetime import date
 from flask import Blueprint, request, jsonify
 from database import get_session
-from models import Trip, Leg, TripDay, Expense, TripEvaluation, _parse_tags
+from models import Trip, Leg, TripDay, Expense, TripEvaluation, UserProfile, _parse_tags
 from routes.profile import _get_or_create_profile
 from services.evaluator import is_sightseeing_leg
+from services.geo import compute_trip_route
 
 trips_bp = Blueprint("trips", __name__)
 
@@ -182,6 +183,17 @@ def list_trips():
         session.close()
 
 
+def _historical_avg_score(session, public_only=False):
+    q = session.query(Trip).filter(
+        Trip.is_deleted == False,  # noqa: E712
+        Trip.status == "completed",
+    )
+    if public_only:
+        q = q.filter(Trip.is_public == True)  # noqa: E712
+    scores = [t.evaluation.overall_score for t in q.all() if t.evaluation is not None]
+    return round(sum(scores) / len(scores), 1) if scores else None
+
+
 @trips_bp.route("/api/trips/<int:trip_id>", methods=["GET"])
 def get_trip(trip_id):
     session = get_session()
@@ -192,12 +204,21 @@ def get_trip(trip_id):
             return jsonify({"error": "Trip not found"}), 404
         if public_only and (not trip.is_public or trip.status != "completed"):
             return jsonify({"error": "Trip not found"}), 404
-        return jsonify(trip.to_dict(
+        payload = trip.to_dict(
             include_legs=True,
             include_expenses=not public_only,
             include_summary=True,
             redact_expense=public_only,
-        ))
+        )
+        profile = session.query(UserProfile).first()
+        home_city = (profile.home_city or "").strip() if profile else "北京"
+        valid_legs = [
+            leg for leg in trip.legs
+            if is_sightseeing_leg(leg.to_dict(include_days=True))
+        ]
+        payload["route"] = compute_trip_route(valid_legs, home_city or "北京")
+        payload["historical_avg_score"] = _historical_avg_score(session, public_only=public_only)
+        return jsonify(payload)
     finally:
         session.close()
 

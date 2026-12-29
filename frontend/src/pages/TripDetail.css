@@ -93,3 +93,114 @@
   color: #29251f;
 }
 .detail-route-arrow { color: #b18a50; font-weight: 600; }
+
+.detail-stamp-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.detail-avg-compare {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #e4dbcd;
+  background: #f8f3ea;
+  color: #6d6458;
+  white-space: nowrap;
+}
+.detail-avg-compare.up { background: #eef3e8; border-color: #cbd7bd; color: #536538; }
+.detail-avg-compare.down { background: #f8ede7; border-color: #e4c7ba; color: #965239; }
+
+.day-highlight-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #faf3e5;
+  border: 1px solid #e9d9bd;
+  font-size: 13px;
+  color: #4f4130;
+  line-height: 1.5;
+}
+.day-highlight-kicker {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #a4773d;
+  color: #fffdf9;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+.share-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 36px 20px 56px;
+}
+.share-hero {
+  background: #fffdf9;
+  border: 1px solid #e4dbcd;
+  border-radius: 20px;
+  padding: 26px 28px;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 28px rgba(69, 54, 34, 0.075);
+}
+.share-eval-card {
+  background: #fffdf9;
+  border: 1px solid #e4dbcd;
+  border-radius: 18px;
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 24px rgba(69, 54, 34, 0.06);
+}
+.share-dim-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.share-dim-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8f3ea;
+  border: 1px solid #e7dfd1;
+}
+.share-dim-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #5b5347;
+  margin-bottom: 6px;
+}
+.share-dim-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e8e0d2;
+  overflow: hidden;
+}
+.share-dim-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.share-footer {
+  text-align: center;
+  padding: 24px 0 0;
+  border-top: 1px solid #e4dbcd;
+  margin-top: 24px;
+  color: #81796d;
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .share-hero { padding: 20px 18px; }
+  .share-eval-card { padding: 18px 16px; }
+  .share-dim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
