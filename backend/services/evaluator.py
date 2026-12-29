@@ -330,6 +330,31 @@ def _count_transit_days(days):
     return sum(1 for d in days if _is_transit_day(d))
 
 
+def _activities_union_same_country(legs, benchmarks, country: str):
+    """同一行程内「同国家」各游览 leg 的所有活动名合集。
+
+    解决尼罗河/多国打包行程中某一城的活动条目误挂在另一城的 day 上的问题
+    （例如阿斯旺景点写在开罗 leg），避免必去点在匹配时漏算。
+    仅遍历游览 leg（与住宿市场均价等逻辑一致，排除纯过境）。
+    """
+    if not country:
+        return frozenset()
+    out = set()
+    for lg in legs:
+        if _is_non_sightseeing_leg(lg):
+            continue
+        leg_city = lg.get("city", "")
+        bm = benchmarks.get(leg_city) if leg_city else None
+        co = bm.get("country") if bm else lg.get("country") or ""
+        if co != country:
+            continue
+        for day in lg.get("days", []):
+            for act in day.get("activities", []):
+                if isinstance(act, str) and act.strip():
+                    out.add(act.strip())
+    return frozenset(out)
+
+
 def _is_non_sightseeing_leg(leg):
     """Leg 是否「非游览」：完全没有游览证据的 leg（中转 / 起讫点）。
 
@@ -687,7 +712,10 @@ def _compute_accommodation_metrics(legs, expenses, benchmarks, traveler_count=1)
 
     hotel_expense = sum(e["amount"] for e in expenses if e.get("category") == "住宿")
     nights = max(has_accommodation, 1)
-    avg_nightly = hotel_expense / nights / max(traveler_count, 1) if hotel_expense else 0
+    avg_room_nightly = hotel_expense / nights if hotel_expense else 0
+    avg_nightly = (
+        hotel_expense / nights / max(traveler_count, 1) if hotel_expense else 0
+    )
 
     # 按住宿夜数加权计算市场基准（无住宿城市自动排除，避免拉低参考价）
     weighted_market = 0.0
@@ -705,14 +733,18 @@ def _compute_accommodation_metrics(legs, expenses, benchmarks, traveler_count=1)
 
     # 覆盖率分 (有住宿记录) 60分权重 + 价格合理性 40分权重
     coverage_score = min(100, coverage * 100)
-    if market_hotel_avg > 0 and avg_nightly > 0:
-        price_ratio = avg_nightly / market_hotel_avg
-        if 0.6 <= price_ratio <= 1.2:
+    # 参考价 avg_hotel_price_cny 为「间/晚」，用户支出通常为整单总价：用「¥/住宿夜」对比「间夜参考」，
+    # 避免夫妻同房时除以人数后与间价对齐错误、把正常房价判成过低/过高。（展示仍可使用人均¥avg_nightly。）
+    if market_hotel_avg > 0 and avg_room_nightly > 0:
+        price_ratio = avg_room_nightly / market_hotel_avg
+        # 略放宽中区：tier/季节加权后的参考价四舍五入与人均实付在边界上易抖动，
+        # 避免把实质上接近中档的人均每晚误判进「过低」档位。
+        if 0.55 <= price_ratio <= 1.22:
             price_score = 90
-        elif price_ratio < 0.6:
+        elif price_ratio < 0.55:
             price_score = 75  # 太便宜可能品质堪忧
         else:
-            price_score = max(50, 90 - (price_ratio - 1.2) * 30)
+            price_score = max(50, 90 - (price_ratio - 1.22) * 30)
     else:
         price_score = 70
 
@@ -722,6 +754,8 @@ def _compute_accommodation_metrics(legs, expenses, benchmarks, traveler_count=1)
         "score": _clamp(score),
         "coverage": round(coverage * 100),
         "avg_nightly": round(avg_nightly),
+        "avg_room_nightly": round(avg_room_nightly) if avg_room_nightly else 0,
+        "traveler_count": max(traveler_count, 1),
         "market_avg": round(market_hotel_avg),
         "unique_hotels": len(set(hotel_names)),
     }
@@ -860,10 +894,15 @@ def _compute_attractions_metrics(legs, benchmarks, past_visited=None):
             _is_non_sightseeing_leg(leg) and not past_visited.get(city)
         )
 
+        country_key = (bm.get("country") if bm else None) or leg.get("country") or ""
         visited = set()
-        for day in days:
-            for act in day.get("activities", []):
-                visited.add(act)
+        if country_key:
+            visited.update(_activities_union_same_country(legs, benchmarks, country_key))
+        else:
+            for day in days:
+                for act in day.get("activities", []):
+                    if isinstance(act, str) and act.strip():
+                        visited.add(act.strip())
         visited.update(past_visited.get(city, []))
 
         covered = []
@@ -932,12 +971,14 @@ def _compute_attractions_metrics(legs, benchmarks, past_visited=None):
 # 2. 城市维度评价
 # ---------------------------------------------------------------------------
 
-def _evaluate_city(leg, expenses, benchmarks, past_visited=None):
+def _evaluate_city(leg, expenses, benchmarks, past_visited=None, trip_legs=None):
     """单个城市的综合评价
 
     past_visited: {city: [activity, ...]} — 历史行程已去景点，合并入 visited 集合。
+    trip_legs: 当前行程全部 leg；用于同国活动名合并（参见 _activities_union_same_country）。
     """
     past_visited = past_visited or {}
+    trip_ctx = trip_legs if trip_legs is not None else [leg]
     city = leg.get("city", "")
     bm = benchmarks.get(city, {})
     days = leg.get("days", [])
@@ -983,9 +1024,15 @@ def _evaluate_city(leg, expenses, benchmarks, past_visited=None):
     effective_days = _effective_days(num_days, transit_days, off_city_days)
     stay_ratio_val = _stay_ratio(effective_days, typical_stay)
 
+    country_key = (bm.get("country") if bm else None) or leg.get("country") or ""
     visited = set()
-    for d in days:
-        visited.update(d.get("activities", []))
+    if country_key:
+        visited.update(_activities_union_same_country(trip_ctx, benchmarks, country_key))
+    else:
+        for d in days:
+            for act in d.get("activities", []):
+                if isinstance(act, str) and act.strip():
+                    visited.add(act.strip())
     visited.update(past_visited.get(city, []))
     covered = []
     missed = []
@@ -1238,15 +1285,20 @@ def _generate_accommodation_text(m, tier_label=""):
         cov_text = "部分天数缺少住宿信息"
 
     ref = f"{tier_label}参考价" if tier_label else "参考均价"
+    tc = m.get("traveler_count") or 1
+    room_n = m.get("avg_room_nightly") or m["avg_nightly"]
     if m["avg_nightly"] > 0:
-        price_text = f"，平均每晚 ¥{m['avg_nightly']}"
-        market = m["market_avg"]
-        if m["avg_nightly"] < market * 0.8:
-            price_text += f"，低于{ref} ¥{market}，性价比较高"
-        elif m["avg_nightly"] > market * 1.2:
-            price_text += f"，高于{ref} ¥{market}"
+        if tc > 1:
+            price_text = f"，人均约 ¥{m['avg_nightly']}（每间夜约 ¥{room_n}）"
         else:
-            price_text += f"，与{ref} ¥{market} 相当"
+            price_text = f"，平均每晚 ¥{m['avg_nightly']}"
+        market = m["market_avg"]
+        if room_n < market * 0.75:
+            price_text += f"，低于{ref}间价 ¥{market}，性价比较高"
+        elif room_n > market * 1.22:
+            price_text += f"，高于{ref}间价 ¥{market}"
+        else:
+            price_text += f"，与{ref}间价 ¥{market} 相当"
     else:
         price_text = ""
 
@@ -1255,9 +1307,10 @@ def _generate_accommodation_text(m, tier_label=""):
 
 def _generate_accommodation_tags(m):
     tags = []
-    if m["avg_nightly"] > 0 and m["market_avg"] > 0:
-        ratio = m["avg_nightly"] / m["market_avg"]
-        if ratio < 0.8:
+    room_n = m.get("avg_room_nightly") or m.get("avg_nightly") or 0
+    if room_n > 0 and m["market_avg"] > 0:
+        ratio = room_n / m["market_avg"]
+        if ratio < 0.75:
             tags.append({"type": "positive", "text": "住宿性价比高"})
         elif ratio > 1.3:
             tags.append({"type": "warning", "text": "住宿花费偏高"})
@@ -1491,7 +1544,9 @@ def generate_evaluation(trip_dict, profile=None, past_visited=None):
     for leg in legs:
         if _is_non_sightseeing_leg(leg):
             continue
-        city_eval = _evaluate_city(leg, expenses, benchmarks, past_visited=past_visited)
+        city_eval = _evaluate_city(
+            leg, expenses, benchmarks, past_visited=past_visited, trip_legs=legs
+        )
         cities.append(city_eval)
 
     suggestions = _generate_suggestions(trip_dict, legs, cost_m, pace_m,

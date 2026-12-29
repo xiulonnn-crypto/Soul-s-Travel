@@ -1,10 +1,10 @@
 const HIGHLIGHT_META = {
-  earliest:         { icon: '🎬', title: '最早的一次',   accent: '#0099ff' },
-  longest:          { icon: '⏱️', title: '最长的一次',   accent: '#34c759' },
-  most_expensive:   { icon: '💎', title: '最贵的一次',   accent: '#ff9500' },
-  cheapest_per_day: { icon: '🪶', title: '最省的人均日', accent: '#00c7be' },
-  highest_rated:    { icon: '⭐', title: '评分最高',     accent: '#af52de' },
-  lowest_rated:     { icon: '🌀', title: '评分最低',     accent: '#8e99a4' },
+  earliest:         { icon: '🎬', title: '最早的一次',   accent: '#a4773d' },
+  longest:          { icon: '⏱️', title: '最长的一次',   accent: '#78915e' },
+  most_expensive:   { icon: '💎', title: '最贵的一次',   accent: '#bd8548' },
+  cheapest_per_day: { icon: '🪶', title: '最省的人均日', accent: '#2f938c' },
+  highest_rated:    { icon: '⭐', title: '评分最高',     accent: '#8360a4' },
+  lowest_rated:     { icon: '🌀', title: '评分最低',     accent: '#81796d' },
 }
 
 const ORDER = ['earliest', 'longest', 'most_expensive', 'cheapest_per_day', 'highest_rated', 'lowest_rated']

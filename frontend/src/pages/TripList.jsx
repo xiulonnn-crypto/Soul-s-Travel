@@ -42,7 +42,7 @@ export default function TripList() {
         <Segmented
           value={status || '全部'}
           onChange={v => setStatus(v === '全部' ? '' : v)}
-          options={['全部', 'completed', 'planned']}
+          options={[{ label: '全部', value: '全部' }, { label: '已完成', value: 'completed' }, { label: '计划中', value: 'planned' }]}
         />
         <Input
           prefix={<SearchOutlined />}

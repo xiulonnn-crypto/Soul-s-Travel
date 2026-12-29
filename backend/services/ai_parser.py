@@ -145,8 +145,9 @@ _EN_TO_ZH_CITY = {
     'Sharm el-Sheikh': '沙姆沙伊赫', 'Hurghada': '赫尔格达',
     'Alexandria': '亚历山大', 'Abu Simbel': '阿布辛贝',
     # 其他已有
-    'Beijing': '北京', 'Singapore': '新加坡',
-    'Paris': '巴黎', 'Sydney': '悉尼', 'Siem': '暹粒',
+    'Beijing': '北京', 'Chengdu': '成都', 'Cebu': '宿雾市', 'Singapore': '新加坡',
+    'Paris': '巴黎', 'Sydney': '悉尼', 'Cairns': '凯恩斯', 'Caims': '凯恩斯',
+    'Melbourne': '墨尔本', 'Kuranda': '凯恩斯', 'Siem': '暹粒',
 }
 
 # Cities that are DESTINATIONS (not departure/transit origins to be filtered)
@@ -198,9 +199,11 @@ DEST_CITIES = [
     '马赛马拉国家保护区', '纳库鲁', '奈瓦沙',
     # 埃及
     '开罗', '卢克索', '阿斯旺', '沙姆沙伊赫', '赫尔格达', '亚历山大', '阿布辛贝',
+    # 澳大利亚
+    '悉尼', '凯恩斯', '墨尔本',
     # 其他已有
     '暹粒', '巴黎', '纽约',
-    '香港', '澳门', '台北',
+    '香港', '澳门', '台北', '成都', '宿雾市',
 ]
 
 COUNTRY_MAP = {
@@ -268,9 +271,11 @@ COUNTRY_MAP = {
     '开罗': '埃及', '卢克索': '埃及', '阿斯旺': '埃及', '沙姆沙伊赫': '埃及',
     '赫尔格达': '埃及', '亚历山大': '埃及', '阿布辛贝': '埃及',
     # 其他
-    '北京': '中国', '暹粒': '柬埔寨',
+    '北京': '中国', '成都': '中国', '暹粒': '柬埔寨', '宿雾市': '菲律宾',
     '巴黎': '法国', '纽约': '美国',
-    '香港': '中国', '澳门': '中国', '台北': '中国',
+    '香港': '中国', '澳门': '中国', '台北': '中国', '广州': '中国', '深圳': '中国',
+    # 澳大利亚
+    '悉尼': '澳大利亚', '凯恩斯': '澳大利亚', '墨尔本': '澳大利亚',
 }
 
 
@@ -349,6 +354,7 @@ def _normalize(text):
             return f'第{deduped}天'
         return m.group(0)
 
+    text = re.sub(r'第第(\d+)天天', r'第\1天', text)
     text = re.sub(r'第(\d+)天', _dedup_day_num, text)
     return text
 
@@ -542,6 +548,19 @@ def _extract_city_from_chunk(chunk):
             if after and _AIRPORT_NUM_RE.match(after):
                 continue
             return city
+
+    # 4a. 纯回程到达页常只保留「广州 Guangzhou / 到达」之类文字，出发地/到达地
+    # 均不在 DEST_CITIES 时仍应落到最后出现的已知城市，而不是创建 [待确认] leg。
+    # 取位置最靠后的命中保持「起点 → 终点」的到达地语义。
+    known_city_hits = []
+    for city, country in COUNTRY_MAP.items():
+        if not country:
+            continue
+        pos = chunk.rfind(city)
+        if pos >= 0:
+            known_city_hits.append((pos, city))
+    if known_city_hits:
+        return max(known_city_hits, key=lambda hit: hit[0])[1]
 
     # 4b. Longest CJK run that is the unique prefix of a DEST_CITY.
     # 适用于 PDF 表格里 city 名被空格/换行切碎的场景（"马赛马拉国家  保护区" /
@@ -875,22 +894,25 @@ def _parse_expenses(text, start_date=None):
         # 交通；港澳「八达通」同理。`\bJR\b` 避免命中 "JR..." 之外的英文词。
         # `(?<!游)船`：排除「游船」（观光游览），只匹配真正用于通勤/摆渡的船。
         # 接机/送机 是地接交通，归交通。
-        (r'交通|机票|航班|火车|高铁|大巴|(?<!游)船|包车|飞机|打车|出租车|的士|网约车|'
+        (r'交通|机票|航班|火车|高铁|大巴|(?<!游)船|包车|飞机|打[车車]|出租[车車]|的士|网约车|'
          r'Grab|地铁|巴士|轮渡|渡轮|电车|電車|接机|送机|'
          r"新干线|新幹線|\bJR\b|\bN[\'']?EX\b|"
          r'SUICA|ICOCA|PASMO|八达通|Octopus', '交通'),
-        (r'酒店|宾馆|民宿|住宿|Hotel|hostel|客栈|旅馆|旅店|度假村|Resort|Inn|Lodge', '住宿'),
+        (r'酒店|宾馆|民宿|住宿|公寓|Hotel|hostel|客栈|旅馆|旅店|度假村|Resort|Inn|Lodge|Apartment(?:s)?|'
+         r'Sheraton|Fairfield|Marriott|Hilton|Hyatt|InterContinental|Holiday\s*Inn', '住宿'),
         # 菜系名称（法餐/西餐/中餐/日餐/韩餐/泰餐/越餐）均为餐饮；
         # 下午茶/早茶/奶茶/茶点 也归餐饮。
         (r'午餐|晚餐|早餐|餐饮|餐厅|饭|美食|小吃|料理|咖啡|拉面|寿司|火锅|烧肉|'
-         r'法餐|西餐|中餐|日餐|韩餐|泰餐|越餐|下午茶|早茶|奶茶|茶点', '餐饮'),
+         r'法餐|西餐|中餐|日餐|韩餐|泰餐|越餐|下午茶|早茶|奶茶|茶点|'
+         r'Mr\.?\s*Crab|House\s+of\s+Lechon|manam|麦当劳|麥當勞|星巴克|汉堡王|漢堡王', '餐饮'),
         # 游船/游轮 是观光付费体验（非运输），归门票；
         # 表演/展览/体验 同理（住宿/餐饮规则在前，不影响「住宿体验」「套餐」的判断）。
         (r'门票|景点|入场|一日游|半日游|游览|活动|博物馆|美术馆|动物园|水族馆|'
          r'植物园|城堡|宫殿|宫|主题乐园|主题公园|游乐园|乐园|游乐|缆车|观景|'
          r'遗址|神社|寺庙|瀑布|瞭望|Go\s*City|GOCITY|Skyline|Luge|滑车|滑索|'
-         r'蹦极|潜水|游艇|游船|游轮|表演|展览|体验', '门票'),
-        (r'购物|纪念品|免税|百货|商圈', '购物'),
+         r'蹦极|潜水|游艇|游船|游轮|表演|展览|体验|Spa|按摩|马杀鸡|'
+         r'国家公园|National\s+Park|大堡礁|Great\s+Barrier\s+Reef|GoBoat', '门票'),
+        (r'购物|纪念品|免税|百货|商圈|鞋|墨镜|墨鏡|眼镜|眼鏡|玩偶', '购物'),
     ]
     # Build activity-type lookup from PDF detail pages (e.g. 牛家→其他美食→餐饮)
     activity_cat = _build_activity_category_map(text)
@@ -909,15 +931,30 @@ def _parse_expenses(text, start_date=None):
     # 动物园,Night Safari of Singa」≈32 字，旧的 30 上限会从头部反复截断直到规则
     # 能对上货币位置，产出「坡夜间野生动物园,Night Safari of Singa」这种开头缺失。
     raw: list = []
-    for m in re.finditer(
-        r'(.{2,50}?)\s+(' + _CURR + r')\s*([\d,.]+)\s+(\d+)\s+' + _CURR + r'\s*([\d,.]+)',
-        text,
-    ):
-        desc = m.group(1).strip()
-        currency = m.group(2)
+    # 费用表同时会输出「说明 金额」和「金额\n说明」两种行序。逐行匹配前者，
+    # 避免 `\s+` 越过换行，把下一条金额误配到上一行的表头；后者只接受以币种
+    # 开头的整行，因而不会把正常条目的总价和下一条说明串在一起。
+    expense_rows = []
+    forward_re = re.compile(
+        r'^\s*([^\n]{1,120}?)\s+(' + _CURR
+        + r')\s*([\d,.]+)\s+(\d+)\s+' + _CURR + r'\s*([\d,.]+)\s*$',
+        re.MULTILINE,
+    )
+    reverse_re = re.compile(
+        r'^\s*(' + _CURR + r')\s*([\d,.]+)\s+(\d+)\s+' + _CURR
+        + r'\s*([\d,.]+)\s*\n\s*([^\n]+?)\s*$', re.MULTILINE,
+    )
+    for m in forward_re.finditer(text):
+        expense_rows.append((m.start(), m.group(1).strip(), m.group(2), m.group(3), m.group(4), m.group(5)))
+    for m in reverse_re.finditer(text):
+        desc = m.group(5).strip()
+        if not re.match(r'^(?:第.*天|单价|数量|总价|\|\s*P\d+)', desc):
+            expense_rows.append((m.start(), desc, m.group(1), m.group(2), m.group(3), m.group(4)))
+
+    for row_pos, desc, currency, _unit_price, qty_raw, total_raw in sorted(expense_rows):
         try:
-            qty = int(m.group(4))
-            total = float(m.group(5).replace(',', ''))
+            qty = int(qty_raw)
+            total = float(total_raw.replace(',', ''))
         except ValueError:
             continue
         # 过滤总价为 0 的行：0 元条目属于穷游模板里未填价格的占位景点
@@ -939,7 +976,7 @@ def _parse_expenses(text, start_date=None):
         day_n = None
         date_str = None
         for pos, dn in reversed(day_headers):
-            if pos < m.start():
+            if pos < row_pos:
                 day_n = dn
                 if start_date:
                     date_str = (start_date + timedelta(days=dn - 1)).strftime('%Y-%m-%d')
@@ -1280,6 +1317,99 @@ def _nlu_parse(text: str) -> dict:
     return {'type': 'compound', 'actions': actions}
 
 
+_AIRPORT_POI_RE = re.compile(r'机场|Airport|航空港|国际机场', re.IGNORECASE)
+
+# PDF 表格常把济州区域拆成多行城市名；评价/统计 leg 以「济州市」归并。
+_LEG_CITY_CANONICAL = {
+    '西归浦': '济州市',
+}
+
+
+def _transport_route_pairs(transport):
+    pairs = []
+    for t in transport or []:
+        m = re.search(r'([\u4e00-\u9fff]{2,12})→([\u4e00-\u9fff]{2,12})', t)
+        if m:
+            pairs.append((m.group(1), m.group(2), t))
+    return pairs
+
+
+def _is_consecutive_transport_chain(pairs):
+    return (
+        len(pairs) >= 2
+        and all(pairs[i][1] == pairs[i + 1][0] for i in range(len(pairs) - 1))
+        and all(dst in DEST_CITIES for _, dst, _ in pairs)
+    )
+
+
+def _canonical_leg_city(city):
+    return _LEG_CITY_CANONICAL.get(city, city)
+
+
+def _sightseeing_activities_for_city(activities, city):
+    if not city or not activities:
+        return []
+    out = []
+    for act in activities:
+        if not isinstance(act, str) or not act.strip():
+            continue
+        a = act.strip()
+        if city not in a:
+            continue
+        if _AIRPORT_POI_RE.search(a):
+            continue
+        out.append(a)
+    return out
+
+
+def _chain_has_intermediate_sightseeing(pairs, activities):
+    """仅当中间经停城有非机场类游览活动时才拆成多个 sub-leg。"""
+    if len(pairs) < 2:
+        return False
+    for _src, dst, _ in pairs[:-1]:
+        if _sightseeing_activities_for_city(activities, dst):
+            return True
+    return False
+
+
+def _has_intermediate_stop_spend(expenses, city):
+    """判断中转城市当天是否有具名的非交通、非住宿消费。
+
+    具名购物或一日游消费比单纯机场活动更能证明实际停留；机票和住宿不能单独
+    说明旅客在当日游览了中转城，因此不作为依据。
+    """
+    for expense in expenses or []:
+        if expense.get('category') in ('交通', '住宿'):
+            continue
+        if city in (expense.get('description') or ''):
+            return True
+    return False
+
+
+def _resolve_multihop_day_city(pairs, activities, expenses=None):
+    """同一天多段联程（不拆分）时，推断该日归属的单一 leg 城市。
+
+    中转城出现非交通/住宿的具名消费（例如多哈机场购物或一日游）时，说明
+    中转并非纯联程等待；该日应归属中转城，避免整天被错误计入最终落地城市。
+    """
+    if not pairs:
+        return None
+    final_dst = pairs[-1][1]
+    if _sightseeing_activities_for_city(activities, final_dst):
+        return final_dst
+    for _src, dst, _ in pairs[:-1]:
+        for act in activities or []:
+            if not isinstance(act, str):
+                continue
+            if dst in act and _AIRPORT_POI_RE.search(act):
+                return dst
+        if _sightseeing_activities_for_city(activities, dst):
+            return dst
+        if _has_intermediate_stop_spend(expenses, dst):
+            return dst
+    return final_dst
+
+
 def parse_text(text: str) -> dict:
     text = _normalize(text)
 
@@ -1345,6 +1475,10 @@ def parse_text(text: str) -> dict:
 
             day_num = seq_idx + 1
             day_date = (start_date + timedelta(days=seq_idx)) if start_date else None
+            day_expenses = [
+                expense for expense in expenses
+                if day_date and expense.get('date') == day_date.strftime('%Y-%m-%d')
+            ]
 
             activities = _extract_activities(chunk)
             raw_routes = _extract_transport(chunk)
@@ -1379,20 +1513,15 @@ def parse_text(text: str) -> dict:
                         if rt.group(2) in DEST_CITIES:
                             city = rt.group(2)
 
-            # 同一天多城市检测：当 transport 构成完整链 A→B→C（连续，且所有目的地都在
-            # DEST_CITIES），为链上每个目的城市分别建 sub-leg，避免只记录第一段终点。
+            # 同一天多城市检测：仅当 A→B→C 链上存在「中间经停城的实质游览」时才拆 sub-leg。
             # 典型场景：Day 1 北京→维也纳（游览）→斯德哥尔摩（过夜）。
-            _t_pairs = []
-            for _t in transport:
-                _tm = re.search(r'([\u4e00-\u9fff]{2,12})→([\u4e00-\u9fff]{2,12})', _t)
-                if _tm:
-                    _t_pairs.append((_tm.group(1), _tm.group(2), _t))
+            # 联程中转（广州→曼谷→曼德勒、北京→多哈→内罗毕）不拆，避免同一天重复计数。
+            _t_pairs = _transport_route_pairs(transport)
 
             _is_chain = (
                 len(_t_pairs) >= 2
                 and '→' in chunk
-                and all(_t_pairs[i][1] == _t_pairs[i + 1][0] for i in range(len(_t_pairs) - 1))
-                and all(_dst in DEST_CITIES for _, _dst, _ in _t_pairs)
+                and _is_consecutive_transport_chain(_t_pairs)
             )
 
             accommodation = _extract_accommodation(chunk)
@@ -1408,13 +1537,20 @@ def parse_text(text: str) -> dict:
                 and _t_pairs[0][0] in DEST_CITIES
                 and _t_pairs[0][1] in DEST_CITIES
                 and len(activities) > 0
-                and any(_t_pairs[0][0] in a for a in activities)
+                and any(
+                    _t_pairs[0][0] in a and not _AIRPORT_POI_RE.search(a)
+                    for a in activities
+                )
                 and seq_idx != len(day_chunks) - 1
             )
 
-            if _is_chain or _is_activity_split:
+            _chain_split = _is_chain and _chain_has_intermediate_sightseeing(
+                _t_pairs, activities
+            )
+
+            if _chain_split or _is_activity_split:
                 # 确定每个 stop 的 (src, dst, transport_entry, activities, is_last)
-                if _is_chain:
+                if _chain_split:
                     _stops = [
                         (_src, _dst, [_full_t], [] if _i < len(_t_pairs) - 1 else activities)
                         for _i, (_src, _dst, _full_t) in enumerate(_t_pairs)
@@ -1429,7 +1565,7 @@ def parse_text(text: str) -> dict:
 
                 for _i, (_src, _dst, _stop_transport, _stop_activities) in enumerate(_stops):
                     _is_last_stop = (_i == len(_stops) - 1)
-                    _leg_city = _dst
+                    _leg_city = _canonical_leg_city(_dst)
                     if _leg_city not in city_legs:
                         city_legs[_leg_city] = {'days': [], 'start': None, 'end': None}
                     _sub_entry = {
@@ -1451,6 +1587,14 @@ def parse_text(text: str) -> dict:
                         if not city_legs[_leg_city]['end'] or day_date > city_legs[_leg_city]['end']:
                             city_legs[_leg_city]['end'] = day_date
             else:
+                if _is_chain:
+                    _resolved = _resolve_multihop_day_city(
+                        _t_pairs, activities, day_expenses
+                    )
+                    if _resolved:
+                        city = _resolved
+                city = _canonical_leg_city(city)
+
                 if city not in city_legs:
                     city_legs[city] = {'days': [], 'start': None, 'end': None}
 
@@ -1606,6 +1750,7 @@ def parse_pitravel_api(journey_data: dict) -> dict:
         104  Sightseeing POI
         201  Flight (contains transport_info with times)
         203  Non-flight transport (ship, ferry, bus)
+        204 陆上/包车等城际接驳（中文名常见「出发 至」，与 203 一样按跨城路段解析）
         300  Activity (fishing, aurora viewing, etc.)
     """
     import datetime
@@ -1654,6 +1799,16 @@ def parse_pitravel_api(journey_data: dict) -> dict:
         '博德': '博多',         # Bodø (Norwegian city)
         '西沃格岛': '斯沃尔韦尔',  # Vestvågøy island → Svolvær
         '瓦甘': '斯沃尔韦尔',     # Vågan municipality → Svolvær
+        # 埃及 / 国内回程（API 行政区划或酒店名作桶名时需落到 DEST_CITIES）
+        '塞法杰': '赫尔格达',
+        'Safaga': '赫尔格达',
+        '索马湾': '赫尔格达',
+        '索马湾喜来登': '赫尔格达',
+        'Giza Governorate': '开罗',
+        '吉萨': '开罗',
+        '吉萨省': '开罗',
+        '成都天府国际机场': '成都',
+        '成都双流国际机场': '成都',
     }
 
     # ── Map city name to known Chinese city ──
@@ -1746,10 +1901,12 @@ def parse_pitravel_api(journey_data: dict) -> dict:
                 if dep_time:
                     label = f"{label}({dep_time}-{arr_time})"
                 return label
-            return route  # type 203: ship/ferry
+            return route  # type 203 / 204: ship, ferry, intercity shuttle
+
+        _PT_TRANSPORT = (201, 203, 204)
 
         # ── Count transport events to detect multi-city days ──
-        _transport_ev_list = [ev for ev in events if ev.get('event_type') in (201, 203)]
+        _transport_ev_list = [ev for ev in events if ev.get('event_type') in _PT_TRANSPORT]
 
         # 单段航班（type=201）+ 出发前有实际活动 → 也需分拆，把出发城市的活动归到出发 leg。
         # 例如 Day9: 特罗姆瑟活动 [特罗姆瑟→赫尔辛基] Day10: 赫尔辛基活动 [赫尔辛基→哥本哈根]
@@ -1757,7 +1914,7 @@ def parse_pitravel_api(journey_data: dict) -> dict:
         _first_transport_type = _transport_ev_list[0].get('event_type') if _transport_ev_list else None
         _pre_transport_acts = []
         for _ev in events:
-            if _ev.get('event_type') in (201, 203):
+            if _ev.get('event_type') in _PT_TRANSPORT:
                 break
             _n = (_ev.get('name') or '').strip()
             if _ev.get('event_type') in (103, 104, 300, 101) and _n and not _is_nav_noise(_n):
@@ -1800,7 +1957,7 @@ def parse_pitravel_api(journey_data: dict) -> dict:
                 if not ev_name:
                     continue
 
-                if ev_type in (201, 203):
+                if ev_type in _PT_TRANSPORT:
                     # 交通事件：解析目的地城市，更新 current city
                     route = re.sub(r'\s*出发\s*至\s*', '→', ev_name)
                     route = re.sub(r'出发$', '', route).strip()
@@ -1865,7 +2022,7 @@ def parse_pitravel_api(journey_data: dict) -> dict:
                 if not name:
                     continue
 
-                if ev_type in (201, 203):
+                if ev_type in (201, 203, 204):
                     label = _transport_label(name, ev_type, ev)
                     if label not in transport:
                         transport.append(label)

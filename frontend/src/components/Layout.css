@@ -1,13 +1,13 @@
 .app-shell {
   display: flex;
   min-height: 100vh;
-  background: #f5f7fa;
+  background: #eee8dd;
 }
 
 .sidebar {
   width: 72px;
   background: #fff;
-  border-right: 1px solid #f0f2f5;
+  border-right: 1px solid #eee8dd;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -22,7 +22,7 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #0099ff, #66ccff);
+  background: linear-gradient(135deg, #a4773d, #ceb17c);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,15 +44,15 @@
   gap: 2px;
   cursor: pointer;
   transition: all 0.15s;
-  color: #8e99a4;
+  color: #81796d;
   font-size: 10px;
 }
 
-.nav-btn:hover { background: #f0f2f5; }
+.nav-btn:hover { background: #eee8dd; }
 
 .nav-btn.active {
-  background: #e8f4ff;
-  color: #0099ff;
+  background: #f1e7d7;
+  color: #a4773d;
 }
 
 .nav-icon { font-size: 18px; }

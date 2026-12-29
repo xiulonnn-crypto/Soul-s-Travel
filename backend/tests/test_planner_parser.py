@@ -105,6 +105,98 @@ Heathrow Airport  14:05
 """
 
 
+# Literal OCR output from the user's Cebu itinerary image (IMG_6591.JPG).
+# It intentionally retains rapidocr's missing spaces inside English names:
+# parser correctness must not depend on pristine Latin text.
+CEBU_5DAY_OCR = """PI TRAVEL  ITINERARY
+宿务经典必玩5天行程
+SouL的06.17至06.215天4晚计划单
+06.17 /周三
+宿务麦克坦国际机场
+SheratonCebuMactanResort
+06.18 /周四
+Fairfield by Marriott Cebu Mandaue City
+Cheeva Spa
+TOPS Cebu
+Mr. Crab Capitol
+FairfieldbyMarriottCebuMandaueCity
+06.19 /周五
+House of Lechon
+圣佩德罗堡
+麦哲伦十字架
+MinorBasilicaoftheHolyChildofCebu
+(BasilicaMinoreDelSto.NinodeCebu)
+Heritage of Cebu Monument
+NUSTARResort&Casino
+Mott32Cebu-NUSTAR
+FairfieldbyMarriottCebuMandaueCity
+06.20 /周六
+Oslobwhale sharkviewing
+Tumalog Falls
+宿雾墨寶潘吧潜水中心/MoalBoalDiveBar
+pro training center
+WhiteBeachMoalboal
+Fairfield byMarriottCebuMandaueCity
+06.21/周日
+宿务麦克坦国际机场
+圆周旅迹
+时间、自由和有用的经验
+"""
+
+
+# Literal OCR output condensed from the user's Australian itinerary poster
+# (IMG_6592.JPG).  It contains the observed airport, apartment and OCR-spelling
+# variants that previously created [待确认] legs and hotel activities.
+AUSTRALIA_11DAY_OCR = """PI TRAVEL  ITINERARY
+26年十一澳洲家庭11日游
+SouL的09.25至10.05 11天10晚计划单
+09.25/周五
+深圳宝安国际机场
+悉尼机场
+09.26/周六
+悉尼鱼市场
+维鲁坎珀道酒店
+09.27/周日
+蓝山国家公园
+维鲁坎珀道酒店
+09.28/周一
+塔龙加动物园
+达令港
+维鲁坎珀道酒店
+09.29/周二
+Gardener's Lodge Cafe
+悉尼机场
+国内航线航站楼T2
+Vision Cairns Apartments
+09.30/周三
+大堡礁
+Dundees on the Waterfront
+Vision Caims Apartments
+10.01/周四
+库兰达热带雨林蝴蝶站
+凯恩斯夜市
+Vision Cairns Apartments
+10.02/周五
+凯恩斯机场
+墨尔本机场
+Gordon House Apartments
+10.03/周六
+大洋路
+十二使徒岩
+Gordon House Apartments
+10.04/周日
+菲利普岛
+Gordon House Apartments
+10.05/周一
+卡尔顿花园
+GoBoat Melbourne
+Gordon House Apartments
+墨尔本机场
+广州白云国际机场
+时间、日日和有月的经验
+"""
+
+
 # ---------------------------------------------------------------------------
 # End-to-end shape + leaf-value assertions
 # ---------------------------------------------------------------------------
@@ -154,6 +246,58 @@ def test_parses_uk_9day_full_shape():
     # 完整性审计：所有日子加起来应等于 9 天，覆盖 09.29 到 10.07
     total_days = sum(len(leg['days']) for leg in legs)
     assert total_days == 9, f'expected 9 days total, got {total_days}'
+
+
+def test_cebu_poster_keeps_english_content_and_resolves_city():
+    """真实宿务海报：5 天均要保留，英文景点/酒店不能被当作 OCR 乱码删除。"""
+    result = parse_planner_text(CEBU_5DAY_OCR, context_year=2026)
+
+    assert result['trip']['title'] == '宿务经典必玩5天行程'
+    assert result['trip']['start_date'] == '2026-06-17'
+    assert result['trip']['end_date'] == '2026-06-21'
+    assert len(result['legs']) == 1
+
+    cebu = result['legs'][0]
+    assert cebu['city'] == '宿雾市'
+    assert cebu['country'] == '菲律宾'
+    assert len(cebu['days']) == 5
+
+    day1, day2, day3, day4, day5 = cebu['days']
+    assert day1['accommodation'] == 'SheratonCebuMactanResort'
+    assert 'Cheeva Spa' in day2['activities']
+    assert 'TOPS Cebu' in day2['activities']
+    assert day2['accommodation'] == 'FairfieldbyMarriottCebuMandaueCity'
+    assert 'MinorBasilicaoftheHolyChildofCebu' in day3['activities']
+    assert 'Heritage of Cebu Monument' in day3['activities']
+    assert day3['accommodation'] == 'FairfieldbyMarriottCebuMandaueCity'
+    assert 'Oslobwhale sharkviewing' in day4['activities']
+    assert 'Tumalog Falls' in day4['activities']
+    assert 'WhiteBeachMoalboal' in day4['activities']
+    assert day4['accommodation'] == 'Fairfield byMarriottCebuMandaueCity'
+    assert day5['activities'] == []
+    assert day5['transport'] == ['宿务麦克坦国际机场']
+
+
+def test_australia_poster_resolves_cities_and_apartments_without_noise():
+    """澳洲 11 日海报的城市、英文公寓和航站楼必须结构化，不能落为待确认。"""
+    result = parse_planner_text(AUSTRALIA_11DAY_OCR, context_year=2026)
+
+    legs = result['legs']
+    assert [(leg['city'], leg['country']) for leg in legs] == [
+        ('悉尼', '澳大利亚'), ('凯恩斯', '澳大利亚'),
+        ('墨尔本', '澳大利亚'),
+    ]
+    assert sum(len(leg['days']) for leg in legs) == 11
+
+    cairns_arrival = legs[1]['days'][0]
+    assert cairns_arrival['accommodation'] == 'Vision Cairns Apartments'
+    assert cairns_arrival['transport'] == ['悉尼机场-国内航线航站楼T2']
+    assert 'Vision Cairns Apartments' not in cairns_arrival['activities']
+
+    melbourne_day = legs[2]['days'][0]
+    assert melbourne_day['accommodation'] == 'Gordon House Apartments'
+    assert 'Gordon House Apartments' not in melbourne_day['activities']
+    assert all('经验' not in activity for activity in legs[-1]['days'][-1]['activities'])
 
 
 def test_day1_activities_and_accommodation_leaf_values():

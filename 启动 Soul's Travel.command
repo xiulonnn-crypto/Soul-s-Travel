@@ -41,10 +41,22 @@ pip3 install -r "$BACKEND_DIR/requirements.txt" -q 2>&1 | grep -v "already satis
 echo -e "${GREEN}▶ 初始化数据库...${NC}"
 python3 "$BACKEND_DIR/seed.py"
 
-# 检查/安装前端依赖
-if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
-  echo -e "${GREEN}▶ 安装前端依赖（首次约需 1 分钟）...${NC}"
-  npm --prefix "$FRONTEND_DIR" install --silent
+# 检查/修复前端依赖
+# node_modules 可能因 iCloud 腾挪原生二进制而“目录仍在、依赖已坏”。
+# 仅检查目录会让 Vite 在启动后立刻退出，因而用一次静默构建验证实际可用性。
+if [ ! -d "$FRONTEND_DIR/node_modules" ] || ! npm --prefix "$FRONTEND_DIR" run build --silent >/dev/null 2>&1; then
+  echo -e "${YELLOW}⚠️  前端依赖不完整，正在恢复（约需 1 分钟）...${NC}"
+  npm --prefix "$FRONTEND_DIR" ci --include=optional || {
+    echo -e "${RED}❌ 前端依赖恢复失败，请检查网络后重试。${NC}"
+    read -rp "按回车关闭..."
+    exit 1
+  }
+
+  if ! npm --prefix "$FRONTEND_DIR" run build --silent; then
+    echo -e "${RED}❌ 前端依赖验证失败，请查看上方错误信息。${NC}"
+    read -rp "按回车关闭..."
+    exit 1
+  fi
 fi
 
 # ── 检查端口占用 ──

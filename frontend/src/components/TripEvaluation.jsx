@@ -2,20 +2,21 @@ import { useEffect, useState } from 'react'
 import { Button, Spin, Select, Popover, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { evaluationApi, tripDayApi } from '../services/api'
+import { CHART_COLORS, EVALUATION_COLORS } from '../utils/chartPalette'
 import './TripEvaluation.css'
 
 const DIM_META = {
-  cost:          { icon: '💰', color: '#34c759' },
-  pace:          { icon: '🏃', color: '#ff9500' },
-  accommodation: { icon: '🏨', color: '#0099ff' },
-  transport:     { icon: '✈️', color: '#af52de' },
-  attractions:   { icon: '🎯', color: '#ff6b8a' },
+  cost:          { icon: '💰', color: EVALUATION_COLORS.cost },
+  pace:          { icon: '🏃', color: EVALUATION_COLORS.pace },
+  accommodation: { icon: '🏨', color: EVALUATION_COLORS.accommodation },
+  transport:     { icon: '✈️', color: EVALUATION_COLORS.transport },
+  attractions:   { icon: '🎯', color: EVALUATION_COLORS.attractions },
 }
 
 function ScoreRing({ score }) {
   const pct = Math.min(score, 100)
   return (
-    <div className="eval-ring" style={{ background: `conic-gradient(#0099ff ${pct}%, #eef2f7 0)` }}>
+    <div className="eval-ring" style={{ background: `conic-gradient(${CHART_COLORS.slate} ${pct}%, ${CHART_COLORS.track} 0)` }}>
       <div className="eval-ring-inner">
         <span className="eval-ring-num">{score}</span>
         <span className="eval-ring-label">/100</span>
@@ -36,7 +37,7 @@ function Stars({ score }) {
 }
 
 function DimensionCard({ dimKey, dim }) {
-  const meta = DIM_META[dimKey] || { icon: '📊', color: '#8e99a4' }
+  const meta = DIM_META[dimKey] || { icon: '📊', color: CHART_COLORS.neutral }
   return (
     <div className="eval-dim-card">
       <div className="dim-header">
@@ -85,7 +86,7 @@ function CityCard({ city, index, legs }) {
     }
   }
 
-  const scoreBg = city.score >= 85 ? '#0099ff' : city.score >= 70 ? '#ff9500' : '#ff3b30'
+  const scoreBg = city.score >= 85 ? EVALUATION_COLORS.high : city.score >= 70 ? EVALUATION_COLORS.medium : EVALUATION_COLORS.low
   return (
     <div className="eval-city-card">
       <div className="city-card-header">

@@ -1,6 +1,5 @@
 import './ExpenseTable.css'
-
-const CAT_COLORS = { '交通': '#0099ff', '住宿': '#af52de', '餐饮': '#ff9500', '门票': '#34c759', '购物': '#ff6b8a', '其他': '#8e99a4' }
+import { CHART_COLORS, EXPENSE_COLORS } from '../utils/chartPalette'
 
 const CURR_SYMBOL = { CNY: '¥', USD: '$', EUR: '€', JPY: '¥', KRW: '₩', HKD: 'HK$', SGD: 'S$', THB: '฿' }
 
@@ -22,7 +21,7 @@ export default function ExpenseTable({ expenses = [], travelerCount = 1 }) {
         <div key={cat} className="expense-bar-row">
           <span className="expense-bar-label">{cat}</span>
           <div className="expense-bar">
-            <div className="expense-bar-fill" style={{ width: `${total > 0 ? (amt/total)*100 : 0}%`, background: CAT_COLORS[cat] || '#8e99a4' }} />
+            <div className="expense-bar-fill" style={{ width: `${total > 0 ? (amt/total)*100 : 0}%`, background: EXPENSE_COLORS[cat] || CHART_COLORS.neutral }} />
           </div>
           <span className="expense-bar-val">¥{amt.toLocaleString()}</span>
         </div>

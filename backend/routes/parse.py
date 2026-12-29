@@ -30,17 +30,9 @@ def parse_trip():
             ext = '.' + fname.rsplit('.', 1)[-1].lower()
             mime = _MIME_MAP.get(ext, 'image/jpeg')
 
-            # 默认走本地 OCR + PiTravel 解析器（无云端密钥依赖）。
-            # 仅当用户显式配置了 AI_API_KEY 时才走 Vision API 路径作为备选。
-            if os.environ.get('AI_API_KEY'):
-                from services.image_parser import parse_image
-                try:
-                    return jsonify(parse_image(img_bytes, mime))
-                except RuntimeError as e:
-                    return jsonify({"error": str(e)}), 400
-                except Exception as e:
-                    return jsonify({"error": f"图片识别失败: {e}"}), 500
-
+            # PiTravel 海报优先走本地 OCR + 专用解析器。即使配置了 Vision 密钥也
+            # 不能跳过此路径，否则已验证的日期分组和住宿规则不会生效。
+            # 仅在本地无法识别图片结构时，才回退到通用 Vision 解析。
             from services.image_extractor import extract_text_from_image
             from services.planner_parser import parse_planner_text
             # 可选的年份上下文：前端在"已经存在行程数据"时（如 PDF 已解析完再传 JPG）
@@ -55,11 +47,21 @@ def parse_trip():
                 ocr_text = extract_text_from_image(img_bytes)
                 return jsonify(parse_planner_text(ocr_text, context_year=ctx_year))
             except ValueError as e:
-                return jsonify({"error": str(e)}), 400
+                local_error = str(e)
             except RuntimeError as e:
-                return jsonify({"error": str(e)}), 400
+                local_error = str(e)
             except Exception as e:
-                return jsonify({"error": f"本地图片识别失败: {e}"}), 500
+                local_error = f"本地图片识别失败: {e}"
+
+            if os.environ.get('AI_API_KEY'):
+                from services.image_parser import parse_image
+                try:
+                    return jsonify(parse_image(img_bytes, mime))
+                except RuntimeError as e:
+                    return jsonify({"error": str(e)}), 400
+                except Exception as e:
+                    return jsonify({"error": f"图片识别失败: {e}"}), 500
+            return jsonify({"error": local_error}), 400
 
         ext = os.path.splitext(fname)[1].lower()
         if ext in SUPPORTED_DOC_EXTS:

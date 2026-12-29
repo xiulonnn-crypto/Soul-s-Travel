@@ -225,6 +225,78 @@ function test_days_without_date_pass_through() {
   assert.equal(merged.expenses.length, 3, 'expenses from PDF preserved')
 }
 
+// Existing trips may have been saved before a city mapping was available.
+// Re-importing a corrected PDF/image must upgrade the persisted placeholder,
+// rather than retaining its stale city on the surrounding leg object.
+function test_reimport_replaces_pending_city_from_matching_days() {
+  const pending = {
+    type: 'trip',
+    trip: { title: '菲律宾行程', start_date: '2026-06-17', end_date: '2026-06-21' },
+    legs: [{
+      order_index: 0,
+      city: '[待确认]',
+      country: '[待确认]',
+      days: [
+        { date: '2026-06-17', day_number: 1, activities: [], transport: [], accommodation: null },
+        { date: '2026-06-18', day_number: 2, activities: [], transport: [], accommodation: null },
+      ],
+    }],
+    expenses: [],
+  }
+  const reparsed = {
+    type: 'trip',
+    trip: { title: '宿务经典必玩5天行程', start_date: '2026-06-17', end_date: '2026-06-21' },
+    legs: [{
+      order_index: 0,
+      city: '宿雾市',
+      country: '菲律宾',
+      days: [
+        { date: '2026-06-17', day_number: 1, activities: ['Cheeva Spa'], transport: [], accommodation: 'Sheraton Cebu' },
+        { date: '2026-06-18', day_number: 2, activities: ['TOPS Cebu'], transport: [], accommodation: 'Fairfield Cebu' },
+      ],
+    }],
+    expenses: [],
+  }
+
+  const merged = applyAction(pending, reparsed)
+  assert.equal(merged.legs[0].city, '宿雾市')
+  assert.equal(merged.legs[0].country, '菲律宾')
+  assert.deepEqual(merged.legs[0].days[1].activities, ['TOPS Cebu'])
+}
+
+// 行程 19 的实际故障：旧数据错误地把悉尼/凯恩斯/墨尔本全部放进“深圳” leg，
+// 因为该城市不是占位值，旧逻辑从不替换。重新导入必须以新城市结构重建 legs。
+function test_reimport_replaces_known_but_stale_city_structure() {
+  const stale = {
+    type: 'trip',
+    trip: { title: '澳洲行程', start_date: '2026-09-25', end_date: '2026-10-05' },
+    legs: [{
+      city: '深圳', country: '[待确认]', days: [
+        { date: '2026-09-25', day_number: 1, activities: [], transport: ['深圳→悉尼'] },
+        { date: '2026-09-26', day_number: 2, activities: ['悉尼歌剧院'], transport: [] },
+        { date: '2026-09-30', day_number: 6, activities: ['大堡礁'], transport: [] },
+      ],
+    }],
+    expenses: [],
+  }
+  const reparsed = {
+    type: 'trip', trip: stale.trip, expenses: [], legs: [
+      { city: '悉尼', country: '澳大利亚', days: [
+        { date: '2026-09-25', day_number: 1, activities: [], transport: ['深圳→悉尼'] },
+        { date: '2026-09-26', day_number: 2, activities: ['悉尼歌剧院'], transport: [] },
+      ] },
+      { city: '凯恩斯', country: '澳大利亚', days: [
+        { date: '2026-09-30', day_number: 6, activities: ['大堡礁'], transport: [] },
+      ] },
+    ],
+  }
+
+  const merged = applyAction(stale, reparsed)
+  assert.deepEqual(merged.legs.map((leg) => leg.city), ['悉尼', '凯恩斯'])
+  assert.equal(merged.legs[0].country, '澳大利亚')
+  assert.equal(merged.legs[1].days[0].activities[0], '大堡礁')
+}
+
 // --- Runner ------------------------------------------------------------------
 
 const tests = [
@@ -237,6 +309,8 @@ const tests = [
   test_jpg_over_pdf_preserves_day_transport,
   test_pdf_over_jpg_activities_win,
   test_days_without_date_pass_through,
+  test_reimport_replaces_pending_city_from_matching_days,
+  test_reimport_replaces_known_but_stale_city_structure,
 ]
 
 let failed = 0

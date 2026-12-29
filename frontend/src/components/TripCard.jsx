@@ -4,11 +4,11 @@ import { formatTripDateRange } from '../utils/formatTripDateRange'
 import './TripCard.css'
 
 const THEMES = [
-  { bg: 'bg-blue',   accent: '#0099ff', spine: 'linear-gradient(to bottom, #60b4ff, #0099ff)', days: 'linear-gradient(to right, #60b4ff, #0099ff)' },
-  { bg: 'bg-green',  accent: '#34c759', spine: 'linear-gradient(to bottom, #6ee89a, #34c759)', days: 'linear-gradient(to right, #6ee89a, #34c759)' },
-  { bg: 'bg-yellow', accent: '#f59e0b', spine: 'linear-gradient(to bottom, #fbbf24, #f59e0b)', days: 'linear-gradient(to right, #fbbf24, #f59e0b)' },
-  { bg: 'bg-pink',   accent: '#ec4899', spine: 'linear-gradient(to bottom, #f472b6, #ec4899)', days: 'linear-gradient(to right, #f472b6, #ec4899)' },
-  { bg: 'bg-purple', accent: '#a855f7', spine: 'linear-gradient(to bottom, #c084fc, #a855f7)', days: 'linear-gradient(to right, #c084fc, #a855f7)' },
+  { bg: 'bg-blue', accent: '#446a8a', spine: '#446a8a', days: '#446a8a' },
+  { bg: 'bg-green', accent: '#78915e', spine: '#78915e', days: '#78915e' },
+  { bg: 'bg-yellow', accent: '#bd8548', spine: '#bd8548', days: '#bd8548' },
+  { bg: 'bg-pink', accent: '#bd6573', spine: '#bd6573', days: '#bd6573' },
+  { bg: 'bg-purple', accent: '#8360a4', spine: '#8360a4', days: '#8360a4' },
 ]
 
 function stampClass(score) {

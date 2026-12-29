@@ -1,10 +1,5 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
-
-const COMPANION_COLOR = {
-  '独行': '#af52de',
-  '结伴': '#0099ff',
-  '家庭/多人': '#ff9500',
-}
+import { CHART_COLORS, COMPANION_COLORS, tooltipStyle } from '../../utils/chartPalette'
 
 export default function CompanionPie({ data }) {
   if (!data || data.length === 0) return null
@@ -23,12 +18,14 @@ export default function CompanionPie({ data }) {
           outerRadius={80}
           label={({ type, percent }) => `${type} ${(percent * 100).toFixed(0)}%`}
           labelLine={{ strokeWidth: 1 }}
+          stroke={CHART_COLORS.paper}
+          strokeWidth={2}
         >
           {active.map((d) => (
-            <Cell key={d.type} fill={COMPANION_COLOR[d.type] || '#8e99a4'} />
+            <Cell key={d.type} fill={COMPANION_COLORS[d.type] || CHART_COLORS.neutral} />
           ))}
         </Pie>
-        <Tooltip formatter={v => [`${v} 次`, '']} />
+        <Tooltip {...tooltipStyle} formatter={v => [`${v} 次`, '']} />
       </PieChart>
     </ResponsiveContainer>
   )

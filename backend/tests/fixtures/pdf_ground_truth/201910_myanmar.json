@@ -8,7 +8,7 @@
     "day_count": 7
   },
   "legs": [
-    {"city": "曼德勒", "country": "缅甸", "day_count": 2},
+    {"city": "曼德勒", "country": "缅甸", "day_count": 3},
     {"city": "蒲甘", "country": "缅甸", "day_count": 2},
     {"city": "茵莱湖", "country": "缅甸", "day_count": 2}
   ],
@@ -53,6 +53,6 @@
     "良瑞皇家酒店"
   ],
   "known_drifts": [
-    "Day 1 应归入「曼德勒」leg（过境曼谷后当天落地曼德勒），当前 parser 将 day 1 归入「曼谷」leg；Day 7 也应归入「曼德勒」（当天早上从茵莱湖飞回曼德勒再转机）。真实 曼德勒 day_count=3，当前只匹配到 day 2。需 ai_parser 层面修 transit-city 识别，超出本次抽取层重构范围。"
+    "Day 1 联程（广州→曼谷→曼德勒）曾误拆成「曼谷」+「曼德勒」双 leg 导致 day_count 虚高；已改为单日归入曼德勒。Day 7 回程（茵莱湖→曼德勒→国内）计入曼德勒 leg（day_count=3）。"
   ]
 }

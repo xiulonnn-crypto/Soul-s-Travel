@@ -4,18 +4,18 @@
 
 .profile-form .ant-form-item-label > label {
   font-weight: 600;
-  color: #1a1a2e;
+  color: #29251f;
 }
 
 .profile-section-title {
   font-size: 15px;
   font-weight: 700;
-  color: #1a1a2e;
+  color: #29251f;
   margin-bottom: 14px;
 }
 
 .profile-empty {
-  color: #8e99a4;
+  color: #81796d;
   font-size: 13px;
   padding: 8px 0;
 }

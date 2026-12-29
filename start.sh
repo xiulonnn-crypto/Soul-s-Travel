@@ -36,13 +36,22 @@ pip3 install -r requirements.txt -q
 echo -e "${GREEN}[2/4] 初始化数据库...${NC}"
 python3 seed.py
 
-# 检查前端依赖
+# 检查/修复前端依赖
 echo -e "${GREEN}[3/4] 检查前端依赖...${NC}"
 cd "$FRONTEND_DIR"
-if [ ! -d "node_modules" ]; then
-  npm install --silent
+if [ ! -d "node_modules" ] || ! npm run build --silent >/dev/null 2>&1; then
+  echo -e "${YELLOW}      前端依赖不完整，正在恢复...${NC}"
+  npm ci --include=optional || {
+    echo "      前端依赖恢复失败，请检查网络后重试。"
+    exit 1
+  }
+
+  if ! npm run build --silent; then
+    echo "      前端依赖验证失败，请查看上方错误信息。"
+    exit 1
+  fi
 else
-  echo "      node_modules 已存在，跳过安装"
+  echo "      前端依赖已验证"
 fi
 
 # 启动后端

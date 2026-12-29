@@ -17,9 +17,9 @@ export default function ShareView() {
   if (!trip) return <div className="loading">加载中...</div>
 
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 24px' }}>
+    <div className="share-page" style={{ maxWidth: 720, margin: '0 auto', padding: '40px 24px' }}>
       <div style={{ textAlign: 'center', marginBottom: 32 }}>
-        <div style={{ color: '#0099ff', fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Soul's Travel</div>
+        <div className="share-brand" style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Soul's Travel</div>
         <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 12 }}>{trip.title}</h1>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
           <Tag color="blue">📅 {trip.start_date} ~ {trip.end_date}</Tag>

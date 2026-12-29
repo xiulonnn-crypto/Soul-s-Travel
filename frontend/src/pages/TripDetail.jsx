@@ -5,9 +5,9 @@ import { EditOutlined, ShareAltOutlined, DeleteOutlined, ExclamationCircleOutlin
 import { tripApi } from '../services/api'
 import ExpenseTable from '../components/ExpenseTable'
 import TripEvaluation from '../components/TripEvaluation'
+import { CHART_COLORS, EXPENSE_COLORS } from '../utils/chartPalette'
 import './TripDetail.css'
 
-const CAT_COLORS = { '交通': '#0099ff', '住宿': '#af52de', '餐饮': '#ff9500', '门票': '#34c759', '购物': '#ff6b8a', '其他': '#8e99a4' }
 const CAT_ICONS = { '交通': '✈️', '住宿': '🏨', '餐饮': '🍽', '门票': '🎟', '购物': '🛍', '其他': '💳' }
 
 function DayBlock({ day }) {
@@ -46,14 +46,14 @@ function ExpenseDetail({ expenses = [], travelerCount = 1 }) {
       <div className="expense-items-list">
         {sorted.map((e) => (
           <div key={e.id} className="expense-detail-item">
-            <div className="edi-icon" style={{ background: (CAT_COLORS[e.category] || '#8e99a4') + '18' }}>
+            <div className="edi-icon" style={{ background: (EXPENSE_COLORS[e.category] || CHART_COLORS.neutral) + '18' }}>
               <span>{CAT_ICONS[e.category] || '💳'}</span>
             </div>
             <div className="edi-info">
               <div className="edi-desc">{e.description || e.category}</div>
               <div className="edi-date">{e.date}</div>
             </div>
-            <div className="edi-cat" style={{ color: CAT_COLORS[e.category] || '#8e99a4' }}>{e.category}</div>
+            <div className="edi-cat" style={{ color: EXPENSE_COLORS[e.category] || CHART_COLORS.neutral }}>{e.category}</div>
             <div className="edi-amount">{CURR_SYMBOL[e.currency] || e.currency || '¥'}{e.amount.toLocaleString()}</div>
           </div>
         ))}
@@ -135,7 +135,7 @@ export default function TripDetail() {
         <div className="detail-chips">
           <Tag color="blue">📅 {trip.start_date} ~ {trip.end_date}</Tag>
           <Tag color="green">👥 {trip.traveler_count}人</Tag>
-          <Tag color="cyan">{trip.status}</Tag>
+          <Tag color="cyan">{{ completed: '已完成', planned: '计划中' }[trip.status] || trip.status}</Tag>
         </div>
         <div className="detail-actions">
           <Button type="primary" shape="round" icon={<EditOutlined />}

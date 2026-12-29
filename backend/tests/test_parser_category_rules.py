@@ -136,6 +136,29 @@ class TestNoRegression:
         assert _find(exp, "购物")["category"] == "购物"
 
 
+class TestAustralianPdfExpenseLayouts:
+    """澳洲 PDF 同时存在说明在金额前、金额后的两种费用表行。"""
+
+    def test_apartment_and_sightseeing_are_not_other(self):
+        exp = _parse_expenses(_make([
+            "Gordon House Apartments CNY 7876 1 CNY 7876",
+            "蓝山国家公园,Blue Mountains National Park CNY 5537 1 CNY 5537",
+            "GoBoat Melbourne CNY 863 1 CNY 863",
+        ]))
+        assert _find(exp, "Apartments")["category"] == "住宿"
+        assert _find(exp, "蓝山")["category"] == "门票"
+        assert _find(exp, "GoBoat")["category"] == "门票"
+
+    def test_amount_first_row_keeps_following_description_and_category(self):
+        exp = _parse_expenses(
+            "第1天(总价:¥7736) 单价 数量 总价\n"
+            "CNY 7671 1 CNY 7671\n悉尼到凯恩斯的交通预算\n"
+            "CNY 65 1 CNY 65\n玩偶\n"
+        )
+        assert _find(exp, "悉尼到凯恩斯")["category"] == "交通"
+        assert _find(exp, "玩偶")["category"] == "购物"
+
+
 class TestStillOtherWhenUnknown:
     """真正无法判定的条目仍保持「其他」。"""
 
@@ -258,3 +281,24 @@ class TestCuisineDiningKeywords:
         """「日餐」应为餐饮。"""
         exp = _parse_expenses(_make(["日餐 CNY 300 1 CNY 300"]))
         assert _find(exp, "日餐")["category"] == "餐饮"
+
+
+class TestCebuExpenseKeywords:
+    """宿务真实 PDF 中的品牌/繁体消费项不应大量落入「其他」。"""
+
+    @pytest.mark.parametrize(("description", "category"), [
+        ("Fairfield by Marriott Cebu Mandaue City", "住宿"),
+        ("Mr. Crab Capitol", "餐饮"),
+        ("House of Lechon", "餐饮"),
+        ("麥當勞", "餐饮"),
+        ("manam cebu", "餐饮"),
+        ("星巴克", "餐饮"),
+        ("機場漢堡王", "餐饮"),
+        ("Cheeva Spa", "门票"),
+        ("鞋", "购物"),
+        ("墨鏡", "购物"),
+        ("打車費", "交通"),
+    ])
+    def test_cebu_real_expense_keywords_are_classified(self, description, category):
+        exp = _parse_expenses(_make([f"{description} CNY 100 1 CNY 100"]))
+        assert _find(exp, description)["category"] == category

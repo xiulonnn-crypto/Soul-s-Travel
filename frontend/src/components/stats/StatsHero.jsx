@@ -23,8 +23,7 @@ export default function StatsHero({ overview }) {
       <div className="stats-hero-inner">
         <div className="stats-hero-eyebrow">我的旅行人生</div>
         <h1 className="stats-hero-title">
-          从 <span className="hero-num">{firstMonth}</span> 出发，<br />
-          已走过 <span className="hero-num">{overview.total_trips}</span> 次远方
+          从<span className="hero-num">{firstMonth}</span>出发，已走过<span className="hero-num">{overview.total_trips}</span>次远方
         </h1>
         <div className="stats-hero-sub">
           {years > 0 && <span>{years} 年旅途 · </span>}

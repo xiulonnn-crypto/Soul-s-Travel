@@ -1163,6 +1163,30 @@
       "off_peak": {"months": [6, 7, 8], "multiplier": 0.80}
     }
   },
+  "凯恩斯": {
+    "country": "澳大利亚",
+    "avg_daily_cost_cny": 1500,
+    "avg_hotel_price_cny": 850,
+    "must_see": ["大堡礁", "库兰达雨林", "凯恩斯滨海大道", "棕榈湾", "天空缆车", "夜市"],
+    "typical_stay_days": 3,
+    "tips": "大堡礁和热带雨林适合安排整日活动，旱季出海更稳定",
+    "seasons": {
+      "peak": {"months": [6, 7, 8, 9, 10], "multiplier": 1.25},
+      "off_peak": {"months": [1, 2, 3], "multiplier": 0.85}
+    }
+  },
+  "墨尔本": {
+    "country": "澳大利亚",
+    "avg_daily_cost_cny": 1700,
+    "avg_hotel_price_cny": 950,
+    "must_see": ["维多利亚州立图书馆", "卡尔顿花园", "菲利普岛", "大洋路", "十二使徒岩|十二门徒石柱|十二使徒石柱", "弗林德斯街火车站"],
+    "typical_stay_days": 4,
+    "tips": "市区文化景点与大洋路、菲利普岛宜分开安排",
+    "seasons": {
+      "peak": {"months": [12, 1, 2, 3], "multiplier": 1.25},
+      "off_peak": {"months": [6, 7, 8], "multiplier": 0.85}
+    }
+  },
   "迪拜": {
     "country": "阿联酋",
     "avg_daily_cost_cny": 1800,
@@ -1775,6 +1799,18 @@
       "off_peak": {"months": [6, 7, 8], "multiplier": 0.70}
     }
   },
+  "宿雾市": {
+    "country": "菲律宾",
+    "avg_daily_cost_cny": 820,
+    "avg_hotel_price_cny": 480,
+    "must_see": ["麦哲伦十字架", "圣佩德罗堡", "圣婴教堂", "宿雾遗产纪念碑", "奥斯洛鲸鲨|Oslob whale shark viewing|Oslobwhale sharkviewing", "墨宝沙丁鱼|墨寶潘吧潜水中心|MoalBoalDiveBar", "托马洛格瀑布|Tumalog Falls"],
+    "typical_stay_days": 4,
+    "tips": "宿雾市适合串联历史城区、奥斯洛与墨宝，出海及鲸鲨活动受天气影响较大",
+    "seasons": {
+      "peak": {"months": [12, 1, 2, 3, 4], "multiplier": 1.25},
+      "off_peak": {"months": [6, 7, 8, 9, 10], "multiplier": 0.80}
+    }
+  },
   "_country_defaults": {
     "斯里兰卡": { "avg_daily_cost_cny": 820, "avg_hotel_price_cny": 450 },
     "日本": { "avg_daily_cost_cny": 1200, "avg_hotel_price_cny": 650 },
@@ -1784,6 +1820,7 @@
     "马来西亚": { "avg_daily_cost_cny": 690, "avg_hotel_price_cny": 380 },
     "缅甸": { "avg_daily_cost_cny": 550, "avg_hotel_price_cny": 380 },
     "柬埔寨": { "avg_daily_cost_cny": 690, "avg_hotel_price_cny": 380 },
+    "菲律宾": { "avg_daily_cost_cny": 820, "avg_hotel_price_cny": 480 },
     "印度尼西亚": { "avg_daily_cost_cny": 890, "avg_hotel_price_cny": 490 },
     "蒙古": { "avg_daily_cost_cny": 690, "avg_hotel_price_cny": 380 },
     "卡塔尔": { "avg_daily_cost_cny": 1600, "avg_hotel_price_cny": 900 },

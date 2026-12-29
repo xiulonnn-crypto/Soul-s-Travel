@@ -90,20 +90,6 @@ def parse_planner_text(ocr_text: str, context_year: Optional[int] = None) -> dic
     start_date, end_date = _extract_dates(lines, day_blocks, context_year=context_year)
     legs = _build_legs(day_blocks, start_date)
 
-    # 活动乱码过滤：OCR 质量差时（非中文截图、低分辨率）会产生大量拉丁乱码，
-    # 将中文比例低于 30% 且长度超过 4 字符的活动视为乱码删除，防止污染行程数据。
-    # 保留：纯中文活动（CJK 比例高），以及短词（≤4字符，可能是合法缩写）。
-    def _is_garbled_activity(name: str) -> bool:
-        if len(name) <= 4:
-            return False  # 短词不判断（可能是合法缩写）
-        cjk = sum(1 for c in name if '\u4e00' <= c <= '\u9fff')
-        return cjk / len(name) < 0.30
-
-    for leg in legs:
-        for day in leg.get('days', []):
-            raw = day.get('activities', [])
-            day['activities'] = [a for a in raw if not _is_garbled_activity(a)]
-
     return {
         'type': 'trip',
         'trip': {
@@ -247,6 +233,12 @@ _AIRPORT_TO_CITY: dict = {
     # 英国
     '希思罗国际机场': '伦敦', '希思罗机场': '伦敦', '盖特威克机场': '伦敦',
     '爱丁堡机场': '爱丁堡',
+    # 菲律宾（海报常混用宿务/宿雾繁简异体）
+    '宿务麦克坦国际机场': '宿雾市', '麦克坦-宿雾国际机场': '宿雾市',
+    '麦克坦宿雾国际机场': '宿雾市', '麦克坦国际机场': '宿雾市',
+    # 澳大利亚
+    '悉尼金斯福德·史密斯机场': '悉尼', '悉尼机场': '悉尼',
+    '凯恩斯机场': '凯恩斯', '墨尔本图拉马林机场': '墨尔本', '墨尔本机场': '墨尔本',
 }
 
 
@@ -269,6 +261,16 @@ def _infer_city(day_lines: List[str], prev_city: Optional[str]) -> str:
     last_hit = None
     for line in day_lines:
         line_hits = []  # (char_pos, city_zh)
+        # OCR 常把“宿雾”识别为“宿务”；两种写法都归一为宿雾市。
+        for alias, city in (
+            ('宿务', '宿雾市'), ('宿雾', '宿雾市'),
+            ('蓝山国家公园', '悉尼'), ('大堡礁', '凯恩斯'), ('库兰达', '凯恩斯'),
+            ('Vision Calms', '凯恩斯'), ('Vision Caims', '凯恩斯'),
+            ('大洋路', '墨尔本'), ('十二使徒岩', '墨尔本'), ('菲利普岛', '墨尔本'),
+        ):
+            pos = line.rfind(alias)
+            if pos >= 0:
+                line_hits.append((pos, city))
         for city in DEST_CITIES:
             pos = line.rfind(city)
             if pos >= 0:
@@ -306,7 +308,7 @@ def _build_legs(day_blocks, start_date: Optional[date]):
         # (hotel names like "Moxy Edinburgh Airport" must not be misclassified)
         transport = _pair_airports([
             ln for ln in raw_lines
-            if _AIRPORT_RE.search(ln) and not _ACCOM_HINT_RE.search(ln)
+            if _TRANSIT_RE.search(ln) and not _ACCOM_HINT_RE.search(ln)
         ])
 
         # Accommodation: last hotel line from all raw content
@@ -319,7 +321,7 @@ def _build_legs(day_blocks, start_date: Optional[date]):
         # a parenthetical remain excluded from activities.
         activities = [
             ln for ln in raw_lines
-            if not _AIRPORT_RE.search(ln)
+            if not _TRANSIT_RE.search(ln)
             and not _PITRAVEL_NOISE_RE.search(ln)
             and (
                 not _ACCOM_HINT_RE.search(ln)
@@ -328,6 +330,15 @@ def _build_legs(day_blocks, start_date: Optional[date]):
         ]
 
         city = _infer_city(raw_lines, prev_city)
+        # 返程航班与当天游览并列时，PiTravel 仍将该日视作出发城市的一天；
+        # 仅有机场的纯返程日（例如 UK fixture）则保留落地城市。
+        if (
+            idx == len(day_blocks) - 1
+            and prev_city
+            and city != prev_city
+            and (accommodation or activities)
+        ):
+            city = prev_city
 
         # 跨年：如果 month < 上一 day 的 month，视为进入下一年
         try:
@@ -390,15 +401,17 @@ def _build_legs(day_blocks, start_date: Optional[date]):
 
 
 _ACCOM_HINT_RE = re.compile(
-    r'(?:酒店|宾馆|度假村|客栈|旅馆|民宿|Hotel|Inn|Resort|Airport\s+Hotel|Moxy)',
+    r'(?:酒店|宾馆|度假村|客栈|旅馆|民宿|公寓|Hotel|Inn|Resort|Lodge|Apartment(?:s)?|Airport\s+Hotel|Moxy|Sheraton|Fairfield|Marriott)',
     re.IGNORECASE,
 )
 
 _AIRPORT_RE = re.compile(r'机场|Airport', re.IGNORECASE)
+# 中文「四号航站楼」也可能是可游览/集合地点；只有明确的航线航站楼才按交通处理。
+_TRANSIT_RE = re.compile(r'机场|Airport|(?:国内|国际)航线航站楼|Terminal', re.IGNORECASE)
 
 # PiTravel / 圆周旅迹 海报的品牌水印行（OCR 可能把「圆」读作「园」）
 _PITRAVEL_NOISE_RE = re.compile(
-    r'[圆园]周旅迹|时.{0,3}自由.{0,6}经验',
+    r'[圆园]周旅迹|时.{0,3}自由.{0,6}经验|时.{0,12}经验',
     re.IGNORECASE,
 )
 

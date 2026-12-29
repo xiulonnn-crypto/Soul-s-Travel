@@ -3,7 +3,7 @@ import { statsApi } from '../services/api'
 import { CategoryPie, TripExpenseBar, PerDayTrend, DestinationRank, YearExpenseBar } from '../components/StatsChart'
 import StatsHero from '../components/stats/StatsHero'
 import OverviewCards from '../components/stats/OverviewCards'
-import WorldFootprintMap from '../components/stats/WorldFootprintMap'
+import WorldFootprintMap, { CONTINENT_COLORS } from '../components/stats/WorldFootprintMap'
 import ContinentCards from '../components/stats/ContinentCards'
 import HighlightTimeline from '../components/stats/HighlightTimeline'
 import MonthDistribution from '../components/stats/MonthDistribution'
@@ -21,6 +21,15 @@ function Section({ title, desc, children }) {
       {children}
     </section>
   )
+}
+
+function countryRows(countries) {
+  const rows = []
+  for (let cursor = 0; cursor < countries.length; cursor += 5) {
+    const row = countries.slice(cursor, cursor + 5)
+    if (row.length) rows.push(row)
+  }
+  return rows
 }
 
 export default function Stats() {
@@ -41,20 +50,54 @@ export default function Stats() {
   return (
     <div className="stats-page">
       <StatsHero overview={overview} />
-      <OverviewCards overview={overview} />
 
-      <Section title="世界足迹" desc="你已踏足的版图">
-        {destinations && (
-          <div className="world-grid">
-            <div className="chart-card map-card">
-              <WorldFootprintMap countries={destinations.countries} />
-            </div>
-            <div className="continent-column">
-              <ContinentCards data={destinations.by_continent} />
+      <section className="footprint-section" aria-label="世界足迹与世界地图">
+        <div className="footprint-panel">
+          <div className="footprint-panel-head">
+            <h2>世界足迹 <span>FOOTPRINT</span></h2>
+            <span>已抵达 {overview?.total_countries ?? destinations?.countries?.length ?? 0} 国</span>
+          </div>
+          <div className="footprint-metrics">
+            <div><strong>{overview?.total_countries ?? 0}</strong><span>国家 / COUNTRIES</span></div>
+            <div><strong>{overview?.total_continents ?? 0}</strong><span>大洲 / CONTINENTS</span></div>
+            <div><strong>{overview?.total_cities ?? 0}</strong><span>城市 / CITIES</span></div>
+          </div>
+          <ContinentCards data={destinations?.by_continent || []} />
+          <div className="footprint-country-list" aria-label="到访国家列表">
+            {(destinations?.by_continent || []).map(item => (
+              <div className="footprint-country-group" key={item.continent}>
+                <span className="country-group-title">{item.continent} · {item.country_count}</span>
+                <div className="footprint-country-rows">
+                  {countryRows(item.countries).map((countries, rowIndex) => (
+                    <div className="footprint-country-row" key={rowIndex}>
+                      {countries.map(name => (
+                        <span className="country-chip" key={name}><i style={{ backgroundColor: CONTINENT_COLORS[item.continent] || CONTINENT_COLORS['其他'] }} />{name}</span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="footprint-note">每一个彩色坐标，都是已经写进旅程的地方。</p>
+        </div>
+        <div className="world-map-panel">
+          <div className="world-map-head">
+            <h2>世界地图 <span>WORLD MAP</span></h2>
+            <div className="world-map-legend">
+              {(destinations?.by_continent || []).map(item => (
+                <span key={item.continent}><i style={{ backgroundColor: CONTINENT_COLORS[item.continent] || CONTINENT_COLORS['其他'] }} />{item.continent} {item.country_count}</span>
+              ))}
             </div>
           </div>
-        )}
-      </Section>
+          <div className="world-map-canvas">
+            <WorldFootprintMap countries={destinations?.countries || []} byContinent={destinations?.by_continent || []} />
+          </div>
+          <p className="world-map-swipe-hint">左右滑动地图，查看其他大洲</p>
+        </div>
+      </section>
+
+      <OverviewCards overview={overview} />
 
       <Section title="旅行之最" desc="那些写进记忆的片段">
         {highlights && <HighlightTimeline data={highlights} />}

@@ -11,18 +11,18 @@
 
 .leg-section { margin-bottom: 16px; }
 .card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
-.leg-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #f0f2f5; }
-.leg-badge { width: 32px; height: 32px; border-radius: 10px; background: #0099ff; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.leg-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #eee8dd; }
+.leg-badge { width: 32px; height: 32px; border-radius: 10px; background: #a4773d; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
 .leg-title { font-size: 16px; font-weight: 700; }
-.leg-dates { font-size: 11px; color: #8e99a4; }
+.leg-dates { font-size: 11px; color: #81796d; }
 
 .day-block { margin-bottom: 20px; }
-.day-anchor { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 50px; background: #0099ff; color: #fff; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
-.day-items-list { display: flex; flex-direction: column; gap: 8px; padding-left: 16px; border-left: 2px solid #e5e8ed; }
+.day-anchor { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 50px; background: #a4773d; color: #fff; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.day-items-list { display: flex; flex-direction: column; gap: 8px; padding-left: 16px; border-left: 2px solid #e4dbcd; }
 .day-item { background: #fff; border-radius: 10px; padding: 12px 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); display: flex; align-items: center; gap: 12px; position: relative; }
-.day-item::before { content: ''; position: absolute; left: -23px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; border-radius: 50%; background: #e8f4ff; border: 2px solid #0099ff; }
+.day-item::before { content: ''; position: absolute; left: -23px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; border-radius: 50%; background: #f1e7d7; border: 2px solid #a4773d; }
 .item-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-.item-icon.transport { background: #e8f4ff; }
+.item-icon.transport { background: #f1e7d7; }
 .item-icon.spot { background: #fff5e6; }
 .item-icon.hotel { background: #f5eafa; }
 .item-icon.food { background: #eafaf0; }
@@ -31,15 +31,15 @@
 /* 开销明细 tab */
 .expense-detail-tab { display: flex; flex-direction: column; gap: 16px; }
 .expense-items-list { background: #fff; border-radius: 16px; padding: 8px 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
-.expense-detail-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #f5f7fa; }
+.expense-detail-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #eee8dd; }
 .expense-detail-item:last-child { border-bottom: none; }
 .edi-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
 .edi-info { flex: 1; min-width: 0; }
 .edi-desc { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edi-date { font-size: 11px; color: #8e99a4; margin-top: 2px; }
+.edi-date { font-size: 11px; color: #81796d; margin-top: 2px; }
 .edi-cat { font-size: 11px; font-weight: 600; margin-right: 8px; flex-shrink: 0; }
-.edi-amount { font-size: 14px; font-weight: 700; color: #1a1a2e; flex-shrink: 0; }
+.edi-amount { font-size: 14px; font-weight: 700; color: #29251f; flex-shrink: 0; }
 
 .expense-summary-footer { }
 
-.loading { padding: 60px; text-align: center; color: #8e99a4; }
+.loading { padding: 60px; text-align: center; color: #81796d; }

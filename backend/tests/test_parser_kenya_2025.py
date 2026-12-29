@@ -25,6 +25,7 @@ from services.ai_parser import (
     _normalize,
     _extract_accommodation,
     _extract_transport,
+    _resolve_multihop_day_city,
     _split_by_day,
     DEST_CITIES,
     COUNTRY_MAP,
@@ -114,6 +115,24 @@ class TestTransportLongCityName:
         chunk = "北京 → 多哈"
         out = _extract_transport(chunk)
         assert out == ["北京→多哈"]
+
+
+class TestTransferCityWithNamedSpend:
+    def test_doha_shopping_keeps_day_in_doha(self):
+        """中转多哈产生具名消费时，不能把整天误归内罗毕。"""
+        pairs = [
+            ("北京", "多哈", "北京→多哈"),
+            ("多哈", "内罗毕", "多哈→内罗毕"),
+        ]
+        expenses = [{
+            "category": "购物",
+            "amount": 796,
+            "description": "多哈国际机场, Doha International Airport",
+        }]
+
+        assert _resolve_multihop_day_city(
+            pairs, [], expenses
+        ) == "多哈"
 
 
 # ── Bug E：_split_by_day 时间段行也算下日 row1 ────────────────────────────
