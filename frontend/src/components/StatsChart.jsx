@@ -2,20 +2,37 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Area, AreaCh
 import { axisStyle, CHART_COLORS, CATEGORICAL_COLORS, EXPENSE_COLORS, tooltipStyle } from '../utils/chartPalette'
 
 export function CategoryPie({ data }) {
+  const total = data.reduce((sum, item) => sum + (item.total || 0), 0)
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <PieChart>
-        <Pie data={data} dataKey="total" nameKey="category" cx="50%" cy="50%"
-             outerRadius={70} innerRadius={35}
-             label={({ category, percent }) => `${category} ${(percent * 100).toFixed(0)}%`}
-             labelLine={{ strokeWidth: 1, stroke: CHART_COLORS.muted }}
-             stroke={CHART_COLORS.paper}
-             strokeWidth={2}>
-          {data.map((item, i) => <Cell key={item.category || i} fill={EXPENSE_COLORS[item.category] || CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length]} />)}
-        </Pie>
-        <Tooltip {...tooltipStyle} />
-      </PieChart>
-    </ResponsiveContainer>
+    <div className="pie-with-legend">
+      <ResponsiveContainer width="100%" height={220}>
+        <PieChart>
+          <Pie data={data} dataKey="total" nameKey="category" cx="50%" cy="50%"
+               outerRadius={72} innerRadius={38}
+               isAnimationActive={false}
+               label={({ category, percent }) => `${category} ${(percent * 100).toFixed(0)}%`}
+               labelLine={{ strokeWidth: 1, stroke: CHART_COLORS.muted }}
+               stroke={CHART_COLORS.paper}
+               strokeWidth={2}>
+            {data.map((item, i) => <Cell key={item.category || i} fill={EXPENSE_COLORS[item.category] || CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length]} />)}
+          </Pie>
+          <Tooltip {...tooltipStyle} formatter={v => [`¥${Math.round(v).toLocaleString()}`, '汇总']} />
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="pie-legend-list" aria-label="开销类别图例">
+        {data.map((item, i) => {
+          const pct = total > 0 ? ((item.total / total) * 100).toFixed(1) : '0.0'
+          const color = EXPENSE_COLORS[item.category] || CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length]
+          return (
+            <span key={item.category || i} className="pie-legend-item">
+              <i style={{ backgroundColor: color }} />
+              <span>{item.category}</span>
+              <strong>{pct}%</strong>
+            </span>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

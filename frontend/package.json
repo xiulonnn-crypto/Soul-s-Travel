@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:public": "node -e \"import('node:fs').then(fs=>{if(!fs.existsSync('public/atlas-data.json')){console.error('Missing public/atlas-data.json. Run: python3 backend/scripts/export_public_atlas.py');process.exit(1)}})\" && VITE_PUBLIC_MODE=true vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },

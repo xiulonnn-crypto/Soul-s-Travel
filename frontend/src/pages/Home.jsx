@@ -6,6 +6,7 @@ import { CONTINENT_COLORS } from '../utils/chartPalette'
 import WorldFootprintMap from '../components/stats/WorldFootprintMap'
 import ContinentCards from '../components/stats/ContinentCards'
 import CountryFootprintDrawer from '../components/stats/CountryFootprintDrawer'
+import WishlistDrawer from '../components/stats/WishlistDrawer'
 import RhythmHeatmap from '../components/stats/RhythmHeatmap'
 import PassportStamps from '../components/stats/PassportStamps'
 import HighlightTimeline from '../components/stats/HighlightTimeline'
@@ -28,8 +29,10 @@ export default function Home() {
   const [tripSort, setTripSort] = useState('featured')
   const [mapMode, setMapMode] = useState('pins')
   const [selectedCountry, setSelectedCountry] = useState(null)
+  const [wishlistOpen, setWishlistOpen] = useState(false)
   const [posterOpen, setPosterOpen] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
+  const [allVisitedCountries, setAllVisitedCountries] = useState(null)
 
   const [state, setState] = useState({
     loading: true,
@@ -40,6 +43,7 @@ export default function Home() {
     highlights: null,
     rhythm: null,
     routes: null,
+    wishlist: [],
     trips: [],
     availableYears: [],
   })
@@ -57,8 +61,9 @@ export default function Home() {
       dataClient.getRhythm({ publicOnly: isPublicView }),
       dataClient.getRoutes(opts),
       dataClient.listTrips({ ...opts, status: isPublicView ? undefined : 'completed' }),
+      dataClient.getWishlist({ publicOnly: isPublicView }).catch(() => []),
     ])
-      .then(([profile, overview, destinations, highlights, rhythm, routes, trips]) => {
+      .then(([profile, overview, destinations, highlights, rhythm, routes, trips, wishlist]) => {
         if (cancelled) return
         const years = overview?.available_years || []
         if (selectedYear !== 'all' && (years.length === 0 || !years.includes(Number(selectedYear)))) {
@@ -74,9 +79,13 @@ export default function Home() {
           highlights,
           rhythm,
           routes,
+          wishlist: Array.isArray(wishlist) ? wishlist : [],
           trips: Array.isArray(trips) ? trips : [],
           availableYears: years,
         })
+        if (selectedYear === 'all') {
+          setAllVisitedCountries(new Set((destinations?.countries || []).map(([name]) => name)))
+        }
       })
       .catch(err => {
         if (cancelled) return
@@ -110,7 +119,7 @@ export default function Home() {
     return list.sort((a, b) => b.start_date.localeCompare(a.start_date))
   }, [state.trips, tripSort])
 
-  const { profile, overview, destinations, highlights, rhythm, routes, availableYears } = state
+  const { profile, overview, destinations, highlights, rhythm, routes, wishlist, availableYears } = state
   const totalKm = routes?.total_km ?? overview?.total_km ?? 0
   const kmText = totalKm >= 10000 ? `${(totalKm / 10000).toFixed(1)}w` : totalKm.toLocaleString()
   const earthLaps = routes?.earth_laps ?? overview?.earth_laps ?? 0
@@ -126,6 +135,20 @@ export default function Home() {
     () => new Map(destinations?.countries || []),
     [destinations]
   )
+  const visitedCountrySet = useMemo(
+    () => new Set((destinations?.countries || []).map(([name]) => name)),
+    [destinations]
+  )
+  const wishlistVisitedSet = allVisitedCountries || visitedCountrySet
+  const mapWishlist = useMemo(
+    () => (selectedYear === 'all' ? wishlist.filter(item => !visitedCountrySet.has(item.country)) : []),
+    [selectedYear, wishlist, visitedCountrySet]
+  )
+  const refreshWishlist = useCallback(() => {
+    dataClient.getWishlist({ publicOnly: isPublicView })
+      .then(list => setState(prev => ({ ...prev, wishlist: Array.isArray(list) ? list : [] })))
+      .catch(() => {})
+  }, [isPublicView])
 
   if (state.loading) {
     return (
@@ -282,7 +305,18 @@ export default function Home() {
         <div className="atlas-paper atlas-fp-panel">
           <div className="atlas-fp-head">
             <h2 className="atlas-sec-title">世界足迹 <span>FOOTPRINT</span></h2>
-            <span className="atlas-fp-hint">点击国家看行程</span>
+            <div className="atlas-fp-head-actions">
+              {(isPrivate || wishlist.length > 0) && (
+                <button
+                  type="button"
+                  className="atlas-wishlist-trigger"
+                  onClick={() => setWishlistOpen(true)}
+                >
+                  想去清单{wishlist.length > 0 ? ` (${wishlist.length})` : ''}
+                </button>
+              )}
+              <span className="atlas-fp-hint">点击国家看行程</span>
+            </div>
           </div>
 
           <ContinentCards data={destinations?.by_continent || []} />
@@ -347,6 +381,12 @@ export default function Home() {
                     {item.continent} {item.country_count}
                   </span>
                 ))}
+                {mapWishlist.length > 0 && (
+                  <span>
+                    <i className="wishlist-legend-dot" />
+                    待解锁 {mapWishlist.length}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -355,9 +395,11 @@ export default function Home() {
               countries={destinations?.countries || []}
               byContinent={destinations?.by_continent || []}
               routes={routes}
+              wishlist={mapWishlist}
               mapMode={mapMode}
               selectedCountry={selectedCountry}
               onSelectCountry={handleSelectCountry}
+              onOpenWishlist={() => setWishlistOpen(true)}
             />
           </div>
           <div className="atlas-map-foot">
@@ -453,6 +495,16 @@ export default function Home() {
         detail={selectedCountryDetail}
         isPrivate={isPrivate}
         onClose={() => setSelectedCountry(null)}
+      />
+
+      <WishlistDrawer
+        open={wishlistOpen}
+        items={wishlist}
+        visitedCountries={wishlistVisitedSet}
+        isYearFiltered={selectedYear !== 'all'}
+        isPrivate={isPrivate}
+        onClose={() => setWishlistOpen(false)}
+        onChanged={refreshWishlist}
       />
 
       <AtlasPosterModal

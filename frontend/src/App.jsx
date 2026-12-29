@@ -11,12 +11,16 @@ import Timeline from './pages/Timeline'
 import Stats from './pages/Stats'
 import ShareView from './pages/ShareView'
 
+const routerBase = import.meta.env.BASE_URL === '/'
+  ? '/'
+  : import.meta.env.BASE_URL.replace(/\/+$/, '')
+
 export default function App() {
   return (
     <ConfigProvider theme={{ token: { colorPrimary: '#a4773d', colorText: '#28251f', colorTextSecondary: '#81796d', colorBgContainer: '#fffdf9', colorBorder: '#ded5c7', borderRadius: 12, fontFamily: "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif" } }}>
     <AntApp>
     <ViewModeProvider>
-    <BrowserRouter>
+    <BrowserRouter basename={routerBase}>
       <Routes>
         <Route path="/share/:token" element={<ShareView />} />
         <Route path="*" element={
@@ -24,9 +28,9 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/trips" element={<TripList />} />
-              {!IS_PUBLIC_BUILD && <Route path="/trips/new" element={<TripEditor />} />}
+              <Route path="/trips/new" element={IS_PUBLIC_BUILD ? <Navigate to="/" replace /> : <TripEditor />} />
               <Route path="/trips/:id" element={<TripDetail />} />
-              {!IS_PUBLIC_BUILD && <Route path="/trips/:id/edit" element={<TripEditor />} />}
+              <Route path="/trips/:id/edit" element={IS_PUBLIC_BUILD ? <Navigate to="/" replace /> : <TripEditor />} />
               <Route path="/timeline" element={<Timeline />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="*" element={<Navigate to="/" replace />} />

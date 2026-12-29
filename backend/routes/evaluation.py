@@ -10,8 +10,8 @@ evaluation_bp = Blueprint("evaluation", __name__)
 
 _CURRENCY_RE = re.compile(
     r"[¥￥$€£₩฿₫₱₹]"
-    r"|(?:CNY|USD|EUR|JPY|KRW|THB|GBP|AUD|HKD|SGD|CHF|CAD|NZD|MYR|VND|TWD)\s*[\d,.]+"
-    r"|[\d,.]+\s*(?:CNY|USD|EUR|JPY|KRW|THB|GBP|AUD|HKD|SGD|CHF|CAD|NZD|MYR|VND|TWD)\b"
+    r"|(?:CNY|RMB|USD|EUR|JPY|KRW|THB|GBP|AUD|HKD|SGD|CHF|CAD|NZD|MYR|VND|TWD)\s*[\d,.]+"
+    r"|[\d,.]+\s*(?:CNY|RMB|USD|EUR|JPY|KRW|THB|GBP|AUD|HKD|SGD|CHF|CAD|NZD|MYR|VND|TWD)\b"
     r"|\d[\d,.]*\s*(?:元|块|万|人民币|美元|欧元|日元|英镑|澳元|泰铢|韩元|港币|新币|新加坡元|马币|越南盾|比索)",
     re.IGNORECASE,
 )

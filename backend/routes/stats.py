@@ -576,7 +576,7 @@ def route_stats():
     session = get_session()
     try:
         home_city = _get_home_city(session)
-        resolved_home, home_coord, _ = resolve_home_coord(home_city)
+        resolved_home, home_coord, home_country = resolve_home_coord(home_city)
         trips = _completed_trips(session, year=year, public_only=public_only)
 
         total_km = 0
@@ -631,6 +631,7 @@ def route_stats():
         return jsonify({
             "year": year,
             "home_city": resolved_home,
+            "home_country": home_country,
             "home_coord": [home_coord["lng"], home_coord["lat"]],
             "total_km": total_km,
             "earth_laps": earth_laps,

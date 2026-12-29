@@ -267,3 +267,28 @@ class UserProfile(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class WishlistPlace(Base):
+    __tablename__ = "wishlist_places"
+
+    id = Column(Integer, primary_key=True)
+    country = Column(Text, nullable=False)
+    city = Column(Text, default="")
+    continent = Column(Text, default="其他")
+    note = Column(Text, default="")
+    target_year = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self, public_only=False):
+        d = {
+            "id": self.id,
+            "country": self.country,
+            "city": self.city or "",
+            "continent": self.continent or get_continent(self.country),
+            "target_year": self.target_year,
+        }
+        if not public_only:
+            d["note"] = self.note or ""
+            d["created_at"] = self.created_at.isoformat() if self.created_at else None
+        return d

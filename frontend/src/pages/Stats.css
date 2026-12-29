@@ -317,6 +317,36 @@
   gap: 12px;
   margin-bottom: 20px;
 }
+.pie-with-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pie-legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted, #81796d);
+}
+.pie-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pie-legend-item i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.pie-legend-item strong {
+  color: var(--ink, #29251f);
+  font-weight: 600;
+  font-family: Georgia, serif;
+}
 .stats-chart-note {
   margin: 10px 0 0;
   font-size: 11px;

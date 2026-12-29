@@ -197,6 +197,32 @@
   color: var(--muted, #81796d);
 }
 
+.atlas-fp-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-wishlist-trigger {
+  border: 1px dashed var(--gold-dark, #a4773d);
+  background: rgba(164, 119, 61, 0.06);
+  color: var(--gold-dark, #a4773d);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.atlas-wishlist-trigger:hover {
+  background: rgba(164, 119, 61, 0.14);
+}
+
+.wishlist-legend-dot {
+  background: transparent !important;
+  border: 1.5px dashed var(--gold-dark, #a4773d);
+  box-sizing: border-box;
+}
+
 .atlas-fp-groups {
   display: flex;
   flex-direction: column;

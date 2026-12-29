@@ -1,6 +1,6 @@
 # HANDOFF — Soul's Travel 当前态交接
 
-> 更新时间：2026-12-29 · 当前阶段：**Phase 1 已本地提交（`5707702`）；Phase 2（`REQ-013`–`REQ-016` + Phase 1 P3 收口）已完成并通过独立代码 Review 与 `ego-browser` 实时 QA 双重验收（均为 `PASS`）；待用户确认本地提交 `feat/travel-atlas-v2` 并启动 Phase 3。**
+> 更新时间：2026-12-29 · 当前阶段：**Phase 2 已本地提交（`0734b56`）；Phase 3（`REQ-017` 白名单静态导出器与 Pages 部署配置 + `REQ-018` 轻量 Wishlist）已完成并通过独立代码 Review 与 `ego-browser` 断后端纯静态 QA 双重验收（均为 `PASS`）；待用户确认本地提交 `feat/travel-atlas-v2` 及是否授权真实 Pages 部署。**
 
 ---
 
@@ -8,72 +8,83 @@
 
 - **仓库路径**：`/Users/wangyl/Documents/Cursor/soul's travel`
 - **当前分支**：`feat/travel-atlas-v2`
-- **基线提交**：
-  - `3ef5401`（Phase 0：`fix(phase0): 统一有效游览国家口径并清理遗留蓝金样式`，未 push）
-  - `5707702`（Phase 1：`feat(phase1): Travel Atlas 核心主页重构、公私双模与数据层抽象`，未 push）
-- **当前工作区**：包含 Phase 2 全部未提交改动（18 个已跟踪文件修改 + 11 个新增文件，待用户授权后本地 commit）
-- **本地数据库状态（`backend/travel.db`）**：完整无损（18 次已完成未删行程、20 国、55 城、4 大洲、129 晚 / 含首尾 147 天、175,541 km / 约绕地球 4.4 圈、61 座历史城市 100% 精确坐标命中 0 估算、19 份评价缓存、历史均分 `85.9`、243 笔费用、1 个既有分享凭证 `a0e793796d4b`）。
+- **基线提交（均未 `push`）**：
+  - `3ef5401`（Phase 0：`fix(phase0): 统一有效游览国家口径并清理遗留蓝金样式`）
+  - `5707702`（Phase 1：`feat(phase1): Travel Atlas 核心主页重构、公私双模与数据层抽象`）
+  - `0734b56`（Phase 2：`feat(phase2): 路线里程、数字护照、脱敏分享页与 3:4 海报导出`）
+- **当前工作区**：包含 Phase 3 全部未提交改动（20 个已跟踪文件修改 + 8 个新增文件，含 `HANDOFF.md` 共 21 修改 + 8 新增；`frontend/public/atlas-data.json` 已加入 `.gitignore`，本地已生成 `97,815 bytes` / gzip `18.7 KB`、权限 `0o644`）。
+- **本地数据库状态（`backend/travel.db`）**：`PRAGMA integrity_check = ok`，完全只读未改动（18 次已完成未删行程、1 条已软删行程、19 份评价缓存、243 笔费用；`wishlist_places` 表将在下次启动 Flask 执行 `init_db()` 时幂等创建）。
 
 ---
 
-## 2. Phase 2 已完成事项与验证证据
+## 2. Phase 3 已完成事项与验证证据
 
-### 后端（`REQ-013`、`REQ-014`、`REQ-015`、`RULE-002`、`RULE-007` + P3 #1）
-- `backend/data/city_coords.json`：本地离线城市与国家中心坐标库，100% 精确覆盖真实库 61 座城市与常用枢纽。
-- `backend/services/geo.py`：Haversine 大圆距离计算、城市→国家中心回退（标 `estimated`）、`resolve_home_coord()` 返回真实 `home_country`（兼容海外常驻地）、`compute_trip_route()` 计算 `home → valid sightseeing legs → home` 路线链（相邻去重、排除非游览段）。
-- `backend/routes/stats.py`：
-  - `overview()` 补 `total_km`、`earth_laps`（`round(total_km / 40075, 1)`）、`has_estimated_km`。
-  - `destinations()` 的 `country_details` 补 `first_visit_date`、`first_visit_ym`。
-  - 新增 `GET /api/stats/routes`（`?year=YYYY&public_only=1`）：返回无向合并航段、城市点位、原点坐标与里程汇总。
-  - 新增 `GET /api/stats/scores`（`?year=YYYY&public_only=1`）：私有态返回 `by_trip` / `by_year` 五维评分进化；公开态仅返回 `historical_avg` / `rated_count` 并置空明细数组。
-- `backend/routes/trips.py`：`GET /api/trips/<id>` 附带 `route` 与 `historical_avg_score`。
-- `backend/routes/share.py`：修复历史隐私泄漏与软删漏洞（三路由均校验 `is_deleted`）；`GET /api/share/<token>` 强制 `include_expenses=False, redact_expense=True`，返回 `route`、脱敏 `public_evaluation`、`historical_avg_score`、`display_name`；明确注释 `share_token` 独立于 Pages `is_public` 目录开关。
-- `backend/routes/evaluation.py`：补全 `舒适型|实惠型` 消费层级拦截，保留“节奏很舒适”等非层级评价。
-- `backend/tests/test_atlas_phase2.py`：覆盖北京↔东京大圆距离黄金用例、国家中心回退、航线与 `overview` 口径一致、`earth_laps` 独立公式、`first_visit_ym`、`scores` 公私隔离、`share.py` 防泄漏与软删 404、`实惠型/舒适型` 拦截与保留断言。
+### `REQ-017`：Pages 公开页白名单脱敏导出与部署配置
+- `backend/scripts/export_public_atlas.py`：
+  - 只读 URI 打开 SQLite（`file:<path>?mode=ro`），兼容无 `wishlist_places` 的旧库；
+  - 严格按白名单导出 `schema_version` / `generated_at` / `profile`（含 `home_city` / `home_country` / `home_coord` / `home_coord_estimated`）/ `summary_expenses` / `trips`（含各 `leg` 的 `continent`、`is_sightseeing`、`lat`/`lng`/`coord_estimated` 与脱敏 `public_evaluation`）/ `wishlist`（剔除 `note` 与 `created_at`）；
+  - `assert_no_leaks()`：顶层与 7 组嵌套白名单校验、`isinstance` 类型校验、大小写不敏感黑名单（含 `share_token`、`household_income`、`annual_travel_budget`、`budget`、`total_expense` in `trips[]`、`note` 等）、`is_public=false` / `is_deleted=true` / `status!='completed'` 行程 ID 拦截、全 DB `share_token` 子串扫描、`public_evaluation`/`trips`/`wishlist` 文本货币与消费层级扫描、`allow_nan=False`、`os.chmod(tmp_name, 0o644)` 原子写；支持 `--check-only` / `--dry-run` / `--pretty` / `--no-wishlist`；
+  - 若 `hidden_single_trip_years == 1`，CLI 输出差值反推风险告警（保持与 `RULE-002` / `test_atlas_phase1.py:195` API 契约一致；当前真实库为 `0`）。
+- `backend/routes/evaluation.py`：`_CURRENCY_RE` 补充双向 `RMB` 币种匹配。
+- `backend/routes/stats.py`：`GET /api/stats/routes` 补返回 `home_country`（兼容海外常驻地）。
+- `.gitignore`：新增忽略 `frontend/public/atlas-data.json`。
+- `frontend/public/_redirects`（`/* /index.html 200`）与 `frontend/public/_headers`（`X-Content-Type-Options`、`Referrer-Policy`、`/atlas-data.json` `no-cache, must-revalidate`）。
+- `frontend/vite.config.js` + `frontend/package.json` + `frontend/index.html`：
+  - `loadEnv` 驱动 `VITE_BASE`（禁止相对 `./` 开头）、`VITE_PUBLIC_MODE`、`VITE_ALLOW_INDEX`；
+  - `atlasMetaPlugin` 在公开构建默认注入 `<meta name="robots" content="noindex,nofollow" />` 并在 `closeBundle` 按 resolved `outDir` 自动复制 `index.html → 404.html`；
+  - 新增 `npm run build:public`（缺失 `public/atlas-data.json` 时 fail-fast）。
+- `frontend/src/App.jsx` + `dataClient.js` + `atlasAggregates.js`：
+  - `BrowserRouter basename` 与 `fetch(`${import.meta.env.BASE_URL}atlas-data.json`)` 支持根路径及 GitHub Pages 子路径 `/<repo>/`；
+  - 公开构建下 `/trips/new` 与 `/trips/:id/edit` 显式 `<Navigate to="/" replace />`（修复首轮 QA P1 落入 `/trips/:id` 的问题）；
+  - `aggregateRoutes` 正确透传 `profile.home_country` 与 `profile.home_coord_estimated`。
+- `docs/DEPLOY_PAGES.md`：Cloudflare Pages（Wrangler Direct Upload）与 GitHub Pages 部署、子路径、索引开关、下架与回滚指南。
 
-### 前端（`REQ-013`–`REQ-016` + Phase 1 P3 #2–#5 + QA 修复）
-- 数据层：`api.js`、`atlasAggregates.js`（新增 `haversineKm` / `aggregateRoutes` / `aggregateScores`、`first_visit_date/ym`、单程有序 `route.points`）、`atlasAggregates.test.mjs`、`dataClient.js`。
-- 首页 `/`（`Home.jsx`/`.css`）：6 项 KPI（含累计跨越公里数与约绕地球圈数）；地图三视图切换（`坐标点位` / `航线弧线` / `国家着色`）及专属页脚文案；`导出海报` 按钮；空 `availableYears` 自动重置 `'all'`；移动端 Hero `.atlas-nowrap` 防止“出发”拆词换行。
-- `WorldFootprintMap.jsx`：修复 `bestOverlap = 0` break；新增航线弧线（遵循 `prefers-reduced-motion`）与国家着色模式；航线模式保留国内非出发城点位；tooltip 标注 `（估算）`；容器补 `role="img"` / `aria-label`；窄屏钳制选中引线。
-- `PassportStamps.jsx`/`.css`：按首访时间升序排列的纯排版邮戳印章墙，桌面端均衡 `10×2`、移动端 3 列，支持键盘聚焦与 `aria-pressed`，点击直达国家足迹抽屉。
-- `MiniRouteMap.jsx`/`.css`：纯 SVG 单程路线连线图（12 候选方位碰撞避让 + 文本宽估算边缘钳制 + 超距引线），胶囊列表优先取 `route.points`（回退改为相邻去重），头部文案 `含往返常驻城约 X km`。
-- `TripDetail.jsx`/`.css` & `ShareView.jsx`：集成 `MiniRouteMap`、`day.highlights` 金色高光提示条、评分印章历史均分差值；`ShareView.jsx` 全新 Travel Atlas 纸面排版（含 5 列桌面/2 列移动脱敏五维评价卡、过滤 `暂无标题` 占位住宿，零金额）。
-- `ScoreEvolutionChart.jsx` & `Stats.jsx`：私有工作台新增可切换 `按年均值` / `按次行程` 的五维评分进化折线（动态 Y 轴下限、右侧 `均分` 标签留白防压线）；公开预览态跳过 `/api/stats/scores` 请求并隐藏图表。
-- `posterSvg.js` & `AtlasPosterModal.jsx`/`.css` & `App.jsx`：纯前端 3:4（`900×1200` SVG / `1080×1440` PNG）纸面海报生成与下载（零金额、XML 控制字符过滤、emoji 代理对安全截断、`>6` 活跃年注记）；`App.jsx` 包裹 `<App as AntApp>` 消除 AntD 静态 `message` `console.error`。
-- `BatchMetaDrawer.jsx`（冷启动直链补种一次不覆盖编辑）与 `RhythmHeatmap.css`（移除冗余 `sticky`，保留靠左文本防窄屏截断）。
+### `REQ-018`：轻量 Wishlist（想去清单）
+- `backend/models.py` + `backend/database.py` + `backend/routes/wishlist.py` + `backend/app.py`：新增 `WishlistPlace` 模型与 `/api/wishlist` CRUD（自动补大洲与坐标；`public_only=1` 写操作返回 `403`、读操作剔除 `note`/`created_at`；拒绝 `bool`/`float`/非数字字符串及越界年份与超长字段）。
+- `frontend/src/components/stats/WorldFootprintMap.jsx`：修复 `routeCityDots` 过滤硬编码 `'中国'`（改用 `routes?.home_country`）；支持空心虚线圆点展示未解锁目标与 `escapeHtml` 转义 tooltip；点击可打开抽屉。
+- `frontend/src/components/stats/WishlistDrawer.jsx` / `.css` + `Home.jsx` / `.css`：使用 `AntApp.useApp()` 消除静态 `message` 警告；公开态空清单隐藏触发按钮/图例/点位；`Home.jsx` 维护全生涯 `allVisitedCountries` 避免单年筛选态下抽屉误标「待解锁」。
+
+### 视觉与测试收口
+- `frontend/src/components/StatsChart.jsx` + `CompanionPie.jsx` + `Stats.css`：关闭环形图慢动画（`isAnimationActive={false}`）并补充 `.pie-legend-list` 色块图例与百分比列表（修复首轮 QA P2）。
+- `backend/tests/test_atlas_phase3.py`：覆盖白名单导出、海外原点、`<2` 公开行程隐藏汇总、兼容无 `wishlist_places` 旧库、`assert_no_leaks` 8 类注入攻击（含 `share_token`、`total_expense`、`household_income`、单年柱、禁导 ID、货币、`cost.text`、`wishlist.note`、未知嵌套键、非 dict 元素、`RMB`）、Wishlist API 校验与 `public_only` 隔离。
+- `frontend/src/services/atlasAggregates.test.mjs`：补充海外 `home_country` 与 `home_coord_estimated` 断言。
 
 ### 验证结果（均基于当前最终工作区实跑）
-- **后端回归**：`test_atlas_phase2.py` / `test_atlas_phase1.py` / `test_share.py` / `test_stats.py` / `test_trips.py` / `test_models.py` → **`39 passed, 20 warnings`**（警告均为 SQLAlchemy `Query.get()` 既有提示）。
-- **真实库坐标覆盖**：61 座城市 → **`missing=[], estimated=[]`**。
-- **前端单测 / Lint / 双模构建**：3 份 Node 单测全过；`npm run lint` → **`0 errors, 0 warnings`**；`npm run build` → **PASS (`7.56s`)**；`VITE_PUBLIC_MODE=true` 构建 → **PASS (`6.59s`)**（临时目录已删）。
-- **独立代码 Review（`standard-product-review`）**：首轮 `PASS`（附 3 项 P2 / 8 项 P3），修复后二轮增量复核 **`PASS`**（全部闭环，无新缺陷）。
-- **真实浏览器 QA（`ego-browser`）**：首轮抓出 2 项 P2 视觉问题（`兰卡威`/`槟城` 标签重叠、移动端“出发”拆词）与 1 条 AntD `console.error`，全部修复后二轮复验 **`PASS`**（桌面 `1440×900` 与移动 `390×844` 全过；**`0` `console.error`、`0` `pageerror`、`0` HTTP ≥400**；`/share/a0e793796d4b` 与海报 SVG 隐私黑名单 **0 命中**）。
+- **后端 pytest（7 文件）**：**`44 passed, 20 warnings`**（警告均为 SQLAlchemy 既有 `Query.get()` 提示）。
+- **真实库导出**：`--check-only` 与正式导出均 **`PASS`**（`18 trips, 0 wishlist`, `97,815 bytes / 95.5 KB`, gzip `18.7 KB`, `MODE: 0o644`, `0` 缺失/估算坐标）。
+- **静态聚合口径核对（与真实库 100% 一致）**：`18` 次、`20` 国、`55` 城、`4` 大洲、`129` 晚（含首尾 `147` 天）、`175,541 km`（`4.4` 圈，零估算）、均分 `85.9`、`scores_by_trip = 0`。
+- **前端单测 / Lint / 三模构建**：3 份 Node 单测全过；`npm run lint` → **`0 errors, 0 warnings`**；私有构建、子路径构建（`VITE_BASE=/souls-travel/ --outDir dist-subpath` 含 `404.html`）与根路径 `build:public` 全部 **`PASS`**。
+- **独立只读代码 Review（`standard-product-review`）**：首轮 `PASS`（附 3 P2 / 8 P3）→ 修复后二轮增量复核 **`PASS`**（全部闭环，无新引入回归）。
+- **断后端纯静态 QA（`ego-browser` @ `http://127.0.0.1:4173`）**：首轮检出 `/trips/new` 重定向（P1）与环形图图例（P2）→ 修复后二轮增量复验 **`PASS`**（桌面 `1440×900` 与移动 `390×844` 全过；**`0` `console.error`、`0` `pageerror`、`0` `/api/*` 请求、`0` HTTP ≥ 400**；海报 SVG 与详情评价隐私黑名单 **0 命中**）。
 
 ---
 
-## 3. 阻塞与 Phase 3 衔接备忘
+## 3. 阻塞与遗留备忘
 
-- **无阻断项**。当前仅待用户授权将 Phase 2 提交至 `feat/travel-atlas-v2`（本地 commit，暂不 push）。
-- **Phase 3 必带契约（`REQ-017` `export_public_atlas.py`）**：
-  1. 导出白名单必须补齐 `profile.home_coord`、`profile.home_coord_estimated` 及各 `leg.lat`/`leg.lng`/`leg.coord_estimated`，保证静态 Pages 模式 `aggregateRoutes` / `MiniRouteMap` / 海报与本地口径完全一致。
-  2. 公开导出白名单严禁写入 `share_token`、`expenses`、`total_expense`、`household_income`、`annual_travel_budget` 与 `is_public=false` 行程。
-  3. 极微 P3 备注：`WorldFootprintMap.jsx` 若未来使用海外常驻地，可调整 `routeCityDots` 过滤条件避免与 `z:7` 菱形原点叠放；`countryMap.js` 仅 `马尔代夫` 在低精度 `world.json` 缺陆地多边形（点位与海报正常）。
+- **无阻断项**。当前为 **`LOCAL_READY`**：待用户授权 ① 本地提交 Phase 3 至 `feat/travel-atlas-v2`；② 是否 `push` / 实际部署至 Cloudflare Pages 或 GitHub Pages（线上部署属 L3 授权）。
+- **待用户按需决策的边界项**：
+  1. **单程年份差值反推策略（`RULE-002`）**：当前真实库 `hidden_single_trip_years = 0`（无风险）；未来若某新年份仅有 `1` 次公开行程，`export_public_atlas.py` 会告警提示 `total_expense - sum(by_year)` 可反推该年总额。届时可选择隐藏 `by_year` 或维持现状。
+- **极微 P3 备注（非阻断）**：
+  - 移动端 `390×844` `/stats`「同行方式分布」右侧 SVG 外标签 `家庭/多人 11%` 略有裁切（下方 `.pie-legend-list` 完整可读）；
+  - `Home.jsx` 在单年筛选态切换私有/预览模式时 `allVisitedCountries` 沿用切换前集合直到切回「全部」；
+  - `export_public_atlas.py` 若收到非 dict 的 `dimensions` 可补类型违例；`wishlist.py` 的 `isdigit()` 可收紧为 `isascii() and isdigit()`；
+  - `TripDetail` 头部 emoji 与文案间距及海报弹窗在 `<850px` 高度视口的留白可按需微调。
 
 ---
 
-## 4. 下一步（Phase 3）
+## 4. 下一步
 
-对照 PRD [docs/superpowers/specs/2026-12-29-travel-atlas-redesign-prd.md](docs/superpowers/specs/2026-12-29-travel-atlas-redesign-prd.md)：
-- **`REQ-017`**：编写 `backend/scripts/export_public_atlas.py`（白名单脱敏导出 + 防泄漏断言 + 上述坐标契约）、配置 SPA fallback（`public/_redirects` 与构建复制 `404.html`）、断后端 `VITE_PUBLIC_MODE=true` 静态预览验收、输出 Cloudflare Pages / GitHub Pages 部署说明。
-- **`REQ-018`（可选 P2）**：轻量 Wishlist（想去清单）及地图空心虚线目标点。
+1. 用户确认后本地提交 Phase 3 改动至 `feat/travel-atlas-v2`（暂不 `push`）。
+2. 若要正式上线公开主页，按 [docs/DEPLOY_PAGES.md](docs/DEPLOY_PAGES.md) 授权部署至 Cloudflare Pages（推荐 Direct Upload）或 GitHub Pages，上线后另做线上真实路径验收（`PRODUCTION_VERIFIED`）。
+3. 后续本地使用 `./start.sh` 启动后端时，`init_db()` 将自动幂等创建 `wishlist_places` 表，即可在首页「想去清单」中维护未来目标目的地。
 
 ---
 
 ## 5. 验证命令
 
 ```bash
-cd backend && python3 -m pytest tests/test_atlas_phase2.py tests/test_atlas_phase1.py tests/test_share.py tests/test_stats.py tests/test_trips.py tests/test_models.py -v
-cd frontend && npm run lint && npm run build
+cd backend && python3 -m pytest tests/test_atlas_phase3.py tests/test_atlas_phase2.py tests/test_atlas_phase1.py tests/test_share.py tests/test_stats.py tests/test_trips.py tests/test_models.py -v
+python3 backend/scripts/export_public_atlas.py --check-only
+cd frontend && npm run lint && npm run build:public && npm run preview
 cd frontend && node src/services/atlasAggregates.test.mjs && node src/utils/formatTripDateRange.test.mjs && node src/utils/applyAction.test.mjs
-./start.sh
 ```

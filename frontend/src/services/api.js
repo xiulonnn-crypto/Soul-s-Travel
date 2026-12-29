@@ -41,6 +41,12 @@ export const profileApi = {
   update: (data) => api.put('/profile', data).then(r => r.data),
 }
 
+export const wishlistApi = {
+  list: (params) => api.get('/wishlist', { params }).then(r => r.data),
+  create: (data) => api.post('/wishlist', data).then(r => r.data),
+  remove: (id) => api.delete(`/wishlist/${id}`).then(r => r.data),
+}
+
 export const tripDayApi = {
   addActivity: (dayId, activity) => api.patch(`/trip-days/${dayId}/activities`, { activity }).then(r => r.data),
 }

@@ -180,9 +180,11 @@ export default function WorldFootprintMap({
   countries = [],
   byContinent = [],
   routes = null,
+  wishlist = [],
   mapMode = 'pins',
   selectedCountry = null,
   onSelectCountry,
+  onOpenWishlist,
 }) {
   registerWorld()
   const wrapRef = useRef(null)
@@ -268,7 +270,7 @@ export default function WorldFootprintMap({
   })), [routes])
 
   const routeCityDots = useMemo(() => (routes?.city_points || [])
-    .filter(pt => !(pt.city === routes?.home_city && pt.country === '中国'))
+    .filter(pt => !(pt.city === routes?.home_city && pt.country === (routes?.home_country || '中国')))
     .map(pt => ({
       name: pt.country,
       city: pt.city,
@@ -291,6 +293,21 @@ export default function WorldFootprintMap({
       isHome: true,
     }]
   }, [routes])
+
+  const wishlistPins = useMemo(() => {
+    if (!Array.isArray(wishlist) || !wishlist.length) return []
+    return wishlist
+      .filter(item => typeof item?.lat === 'number' && typeof item?.lng === 'number')
+      .map(item => ({
+        name: item.city ? `${item.country} · ${item.city}` : item.country,
+        country: item.country,
+        city: item.city || '',
+        targetYear: item.target_year,
+        estimated: Boolean(item.coord_estimated),
+        isWishlist: true,
+        value: [item.lng, item.lat, 0],
+      }))
+  }, [wishlist])
 
   const geoRegions = useMemo(() => {
     if (mapMode !== 'choropleth') return []
@@ -398,6 +415,28 @@ export default function WorldFootprintMap({
       )
     }
 
+    if (wishlistPins.length > 0) {
+      series.push({
+        type: 'scatter',
+        coordinateSystem: 'geo',
+        z: 4,
+        symbol: 'circle',
+        symbolSize: 13,
+        cursor: onOpenWishlist ? 'pointer' : 'default',
+        itemStyle: {
+          color: 'rgba(255, 253, 249, 0.35)',
+          borderColor: CHART_COLORS.ochre,
+          borderWidth: 1.6,
+          borderType: 'dashed',
+        },
+        emphasis: {
+          scale: 1.25,
+          itemStyle: { color: 'rgba(164, 119, 61, 0.14)', borderWidth: 2 },
+        },
+        data: wishlistPins,
+      })
+    }
+
     series.push({
       type: 'custom',
       coordinateSystem: 'geo',
@@ -471,6 +510,11 @@ export default function WorldFootprintMap({
           if (param.data?.isHome) {
             return `出发原点：${escapeHtml(param.data.name)}`
           }
+          if (param.data?.isWishlist) {
+            const yr = param.data.targetYear != null ? `（计划 ${escapeHtml(param.data.targetYear)}）` : ''
+            const est = param.data.estimated ? ' · 国家中心估算' : ''
+            return `想去清单：${escapeHtml(param.data.name)}${yr}<br/>未解锁目标${est}`
+          }
           if (param.data?.city) {
             return `${escapeHtml(param.data.city)}（${escapeHtml(param.data.name)}）<br/>到访 ${param.data.visits} 次 · 点击查看国家足迹`
           }
@@ -509,25 +553,29 @@ export default function WorldFootprintMap({
     }
   }, [
     mapMode, mapPins, ringData, visibleLabelPins, routeLines, routeCityDots,
-    homePinData, geoRegions, view, labelPlacements, selectedCountry, onSelectCountry,
-    isCompact, size.w, reduceMotion, englishToZh, countryVisitsMap,
+    homePinData, wishlistPins, geoRegions, view, labelPlacements, selectedCountry, onSelectCountry,
+    onOpenWishlist, isCompact, size.w, reduceMotion, englishToZh, countryVisitsMap,
   ])
 
   const onEvents = useMemo(() => {
-    if (!onSelectCountry) return undefined
+    if (!onSelectCountry && !onOpenWishlist) return undefined
     return {
       click: (params) => {
+        if (params?.seriesType === 'scatter' && params?.data?.isWishlist) {
+          onOpenWishlist?.()
+          return
+        }
         if (params?.seriesType === 'scatter' && !params?.data?.isHome && params?.data?.name) {
-          onSelectCountry(params.data.name)
+          onSelectCountry?.(params.data.name)
           return
         }
         if (params?.componentType === 'geo' && params?.name) {
           const zh = englishToZh.get(params.name)
-          if (zh) onSelectCountry(zh)
+          if (zh) onSelectCountry?.(zh)
         }
       },
     }
-  }, [onSelectCountry, englishToZh])
+  }, [onSelectCountry, onOpenWishlist, englishToZh])
 
   return (
     <div ref={wrapRef} role="img" aria-label="世界旅行足迹交互地图" style={{ height: '100%', width: '100%' }}>

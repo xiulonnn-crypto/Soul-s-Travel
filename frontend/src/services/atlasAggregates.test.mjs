@@ -134,4 +134,20 @@ assert.equal(sc.historical_avg, 90.3)
 assert.deepEqual(sc.by_trip, [])
 assert.deepEqual(sc.by_year, [])
 
+// Phase 3: overseas home_country & home_coord_estimated propagate cleanly
+const OVERSEAS_HOME = {
+  ...WITH_COORDS,
+  profile: {
+    display_name: 'Soul',
+    bio: 'hi',
+    home_city: '伦敦',
+    home_country: '英国',
+    home_coord: [-0.1276, 51.5072],
+    home_coord_estimated: true,
+  },
+}
+const rtOverseas = aggregateRoutes(OVERSEAS_HOME)
+assert.equal(rtOverseas.home_country, '英国')
+assert.equal(rtOverseas.has_estimated, true)
+
 console.log('All atlasAggregates tests passed.')

@@ -13,7 +13,7 @@ def get_session():
 
 
 def init_db():
-    from models import Trip, Leg, TripDay, Expense, TripEvaluation, UserProfile  # noqa: F401
+    from models import Trip, Leg, TripDay, Expense, TripEvaluation, UserProfile, WishlistPlace  # noqa: F401
     Base.metadata.create_all(engine, checkfirst=True)
     _migrate_add_is_deleted()
     _migrate_add_atlas_columns()

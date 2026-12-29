@@ -396,12 +396,14 @@ export function aggregateRoutes(atlasData, year = null) {
   const isAll = year == null || year === '' || year === 'all'
   const trips = filterCompletedTrips(atlasData?.trips || [], year)
   const homeCity = atlasData?.profile?.home_city || '北京'
+  const homeCountry = atlasData?.profile?.home_country || '中国'
+  const homeCoordEstimated = Boolean(atlasData?.profile?.home_coord_estimated)
   const rawHome = atlasData?.profile?.home_coord
   const homeCoord = Array.isArray(rawHome) && rawHome.length === 2 ? rawHome : [116.4074, 39.9042]
-  const homeNode = { city: homeCity, country: '中国', lat: homeCoord[1], lng: homeCoord[0], estimated: false }
+  const homeNode = { city: homeCity, country: homeCountry, lat: homeCoord[1], lng: homeCoord[0], estimated: homeCoordEstimated }
 
   let totalKm = 0
-  let hasEstimated = false
+  let hasEstimated = homeCoordEstimated
   const segMap = new Map()
   const cityMap = new Map()
 
@@ -465,6 +467,7 @@ export function aggregateRoutes(atlasData, year = null) {
   return {
     year: isAll ? null : Number(year),
     home_city: homeCity,
+    home_country: homeCountry,
     home_coord: homeCoord,
     total_km: totalKm,
     earth_laps: Math.round((totalKm / EARTH_CIRCUMFERENCE_KM) * 10) / 10,

@@ -9,6 +9,7 @@ from routes.share import share_bp
 from routes.parse import parse_bp
 from routes.evaluation import evaluation_bp
 from routes.profile import profile_bp
+from routes.wishlist import wishlist_bp
 
 app = Flask(__name__)
 CORS(app)
@@ -18,6 +19,7 @@ app.register_blueprint(share_bp)
 app.register_blueprint(parse_bp)
 app.register_blueprint(evaluation_bp)
 app.register_blueprint(profile_bp)
+app.register_blueprint(wishlist_bp)
 
 
 @app.route("/api/health")

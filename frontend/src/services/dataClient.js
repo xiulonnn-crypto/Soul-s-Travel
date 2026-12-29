@@ -1,4 +1,4 @@
-import { profileApi, tripApi, statsApi, evaluationApi } from './api'
+import { profileApi, tripApi, statsApi, evaluationApi, wishlistApi } from './api'
 import { IS_PUBLIC_BUILD } from '../context/viewMode'
 import {
   aggregateOverview,
@@ -19,7 +19,8 @@ let pendingAtlas = null
 export async function loadStaticAtlas() {
   if (cachedAtlas) return cachedAtlas
   if (!pendingAtlas) {
-    pendingAtlas = fetch('/atlas-data.json', { cache: 'no-cache' })
+    const atlasUrl = `${import.meta.env.BASE_URL}atlas-data.json`
+    pendingAtlas = fetch(atlasUrl, { cache: 'no-cache' })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return res.json()
@@ -136,5 +137,13 @@ export const dataClient = {
   async getScores(opts = {}) {
     if (IS_PUBLIC_BUILD) return aggregateScores(await loadStaticAtlas())
     return statsApi.scores(buildParams(opts))
+  },
+
+  async getWishlist(opts = {}) {
+    if (IS_PUBLIC_BUILD) {
+      const atlas = await loadStaticAtlas()
+      return Array.isArray(atlas.wishlist) ? atlas.wishlist : []
+    }
+    return wishlistApi.list(buildParams({ publicOnly: opts.publicOnly }))
   },
 }
