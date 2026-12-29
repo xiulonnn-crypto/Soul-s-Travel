@@ -1,6 +1,6 @@
 # HANDOFF — Soul's Travel 当前态交接
 
-> 更新时间：2026-12-29 · 当前阶段：**Travel Atlas v0.2.0 已收口发版：Phase 0–3 已合并至 `feature/profile-and-evaluation-v2`、`main` 与 `feat/travel-atlas-v2` 并推送至 GitHub；公开静态站已部署至 GitHub Pages（`gh-pages` `22b8362`）并通过线上 `ego-browser` 只读验收（`PRODUCTION_VERIFIED`）；`CHANGELOG.md` 已发布 `[0.2.0]`。**
+> 更新时间：2026-12-30 · 当前阶段：**`[0.2.0-002]` 全站文案可读性优化已提交并上线：源码已推送至 `feature/profile-and-evaluation-v2`、`main` 与 `feat/travel-atlas-v2`（`5c6b97f`）；公开静态站已重新部署至 GitHub Pages（`gh-pages` `bb37a92`）并通过线上 `ego-browser` 只读核验（`PRODUCTION_VERIFIED`）；`CHANGELOG.md` 已发布 `[0.2.0-002]`。**
 
 ---
 
@@ -8,17 +8,19 @@
 
 - **仓库路径**：`/Users/wangyl/Documents/Cursor/soul's travel`（远端：`xiulonnn-crypto/Soul-s-Travel`，`PUBLIC`）
 - **当前分支**：`feature/profile-and-evaluation-v2`（GitHub 默认分支）
-- **已推送源码基线（均指向 `fd22d0f`）**：
+- **已推送源码基线（均对齐至 `5c6b97f`）**：
   - `3ef5401`（Phase 0：`fix(phase0): 统一有效游览国家口径并清理遗留蓝金样式`）
   - `5707702`（Phase 1：`feat(phase1): Travel Atlas 核心主页重构、公私双模与数据层抽象`）
   - `0734b56`（Phase 2：`feat(phase2): 路线里程、数字护照、脱敏分享页与 3:4 海报导出`）
   - `fd22d0f`（Phase 3：`feat(phase3): 白名单静态导出、Pages 部署配置与轻量 Wishlist`）
-  - 分支：`feat/travel-atlas-v2`、`feature/profile-and-evaluation-v2`、`main` 均快进对齐至 `fd22d0f` 并已推送（推送时使用 `--no-verify` 跳过 `.githooks/pre-push`，避免提前生成仅含启动器修复的 `[0.1.0-007]`）。
+  - `39c65ab`（发版收尾：`docs(release): 发布 CHANGELOG [0.2.0] 并同步 HANDOFF 收尾态`）
+  - `5c6b97f`（文案优化：`chore(copy): 优化全站用户文案可读性并发布 CHANGELOG [0.2.0-002]`）
+  - 分支：`feat/travel-atlas-v2`、`feature/profile-and-evaluation-v2`、`main` 均快进对齐至 `5c6b97f` 并已推送。
 - **GitHub Pages 部署态（`PRODUCTION_VERIFIED`）**：
   - 线上地址：`https://xiulonnn-crypto.github.io/Soul-s-Travel/`
-  - 部署分支：`gh-pages`（孤儿构建分支，commit `22b8362`，含 `.nojekyll`、`404.html`、`noindex,nofollow`、`atlas-data.json`）
-  - Pages 配置：`https_enforced: true`、`custom_404: true`、构建 ID `1518008486`（`status: built`，耗时 32.6s）
-  - 构建参数：`VITE_BASE=/Soul-s-Travel/ npm run build:public`
+  - 部署分支：`gh-pages`（commit `bb37a92`，基于 `22b8362` 增量更新，含 `.nojekyll`、`404.html`、`noindex,nofollow`、`atlas-data.json`）
+  - 构建参数：`VITE_BASE=/Soul-s-Travel/ npm run build:public`（构建耗时 `47.3s`，`status: built`，`error: null`）
+  - 线上复验（`ego-browser`）：`/`、`/stats`、`/trips`、`/trips/1`（桌面 `1440×900`）与 `/`（移动 `390×844`）新文案全部命中，旧术语黑名单 **0 命中**，`noindex,nofollow` 正常，**无横向溢出**。
 - **本地数据文件**：`frontend/public/atlas-data.json` 已加入 `.gitignore`（`97,815 bytes` / gzip `18.7 KB`、权限 `0o644`）；`backend/travel.db` `PRAGMA integrity_check = ok` 且只读未改动（`wishlist_places` 表将在下次启动 Flask 执行 `init_db()` 时幂等创建）。
 - **发版与工作区**：`CHANGELOG.md` 已将 `[Unreleased]` 正式晋升为 `[0.2.0]`（覆盖 Phase 0–3 与基线修复），本文件随收尾提交同步推送；`origin` 远端 URL 保持既有 SSH 配置未改动，推送通过 `gh` CLI HTTPS 凭证助手完成。
 
@@ -86,7 +88,7 @@
 
 1. 后续本地使用 `./start.sh` 启动后端时，`init_db()` 将自动幂等创建 `wishlist_places` 表，即可在首页「想去清单」中维护未来目标目的地。
 2. 日常更新线上主页：本地整理行程（确认 `is_public`）→ `python3 backend/scripts/export_public_atlas.py` → `cd frontend && VITE_BASE=/Soul-s-Travel/ npm run build:public` → 将 `frontend/dist`（含 `.nojekyll`）更新至 `gh-pages` 分支（详见 [docs/DEPLOY_PAGES.md](docs/DEPLOY_PAGES.md)）。
-3. 后续如有新增改动写入 `CHANGELOG.md` 的 `[Unreleased]`，推送时 `.githooks/pre-push` 将基于 `[0.2.0]` 自动递增至 `[0.2.0-002]`。
+3. 后续如有新增改动写入 `CHANGELOG.md` 的 `[Unreleased]`，推送时 `.githooks/pre-push` 将基于 `[0.2.0-002]` 自动递增至 `[0.2.0-003]`。
 
 ---
 
