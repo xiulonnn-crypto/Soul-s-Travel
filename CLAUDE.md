@@ -16,7 +16,7 @@ Soul's Travel 的编码守则与项目规范。AI 工具必读，每次任务开
 
 ## 项目风格
 
-- **视觉风格**：参考圆周旅迹（PiTravel），清新/轻盈/大留白；主色天蓝 `#0099ff`，背景极浅灰 `#f5f7fa`
+- **视觉风格**：**Travel Atlas（旅行地图册）** 纸面编辑部美学——画布底色 `#eee8dd`、纸面 `#fffdf9`、墨色 `#29251f`、暖赭金 `#a4773d`、衬线标题（`Songti SC` / `Georgia`），以纯数据与排版美学呈现（详见 [DESIGN.md](DESIGN.md) 与 `frontend/src/AtlasTheme.css`）
 - **语言**：UI 文字、注释、文档均用**简体中文**；代码标识符用英文
 - **数据偏好**：金额存总价，人数/数量写 description；轻量列表字段存 JSON 字符串（`activities`、`transport`），不建子表
 

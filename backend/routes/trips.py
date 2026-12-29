@@ -4,9 +4,11 @@ from flask import Blueprint, request, jsonify
 from database import get_session
 from models import Trip, Leg, TripDay, Expense, TripEvaluation
 from routes.profile import _get_or_create_profile
-from services.evaluator import _is_non_sightseeing_leg
+from services.evaluator import is_sightseeing_leg
 
 trips_bp = Blueprint("trips", __name__)
+
+PENDING_PLACEHOLDER = "[待确认]"
 
 
 def _sync_visited_destinations(session):
@@ -30,7 +32,12 @@ def _sync_visited_destinations(session):
     trip_country: dict = {}
     for trip in trips:
         for leg in trip.legs:
-            if _is_non_sightseeing_leg(leg.to_dict(include_days=True)):
+            if not is_sightseeing_leg(leg.to_dict(include_days=True)):
+                continue
+            if (
+                not leg.country or leg.country == PENDING_PLACEHOLDER
+                or not leg.city or leg.city == PENDING_PLACEHOLDER
+            ):
                 continue
             key = (trip.id, leg.country)
             if key not in trip_country:

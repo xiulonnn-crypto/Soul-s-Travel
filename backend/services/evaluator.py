@@ -305,13 +305,22 @@ def _is_flight_expense(e):
     return False
 
 
+_AIRPORT_TO_AIRPORT_RE = re.compile(
+    r'机场.*?(?:->|→|-|–|到|至).*?机场', re.IGNORECASE
+)
+
+
 def _is_transit_day(day):
     """当天 transport 是否含城际/大交通（跨城日可游览容量低，不计入与纯游览日相同的期望）。"""
     for t in day.get("transport", []):
         if not isinstance(t, str):
             continue
         s = t.strip()
-        if _MAJOR_TRANSPORT_KW.search(s) or _INTERCITY_ROUTE_RE.search(s):
+        if (
+            _MAJOR_TRANSPORT_KW.search(s)
+            or _INTERCITY_ROUTE_RE.search(s)
+            or _AIRPORT_TO_AIRPORT_RE.search(s)
+        ):
             return True
     return False
 
@@ -355,11 +364,29 @@ def _activities_union_same_country(legs, benchmarks, country: str):
     return frozenset(out)
 
 
+# 纯机场/中转/接送机活动（单独出现时不构成实质性游览证据）
+_TRANSIT_ACTIVITY_RE = re.compile(
+    r'^(?:[\u4e00-\u9fa5A-Za-z·\-\s]{1,24}(?:国际)?机场(?:\s*T\d+|\s*航站楼|\s*\d{1,2}:\d{2})?|'
+    r'(?:转机|中转|过境|机场接机|机场送机|接机|送机))$',
+    re.IGNORECASE,
+)
+
+
+def _is_transit_only_activity(activity):
+    """活动条目是否仅为纯机场/中转/接送机占位，无实质性游览证据。"""
+    if not isinstance(activity, str):
+        return True
+    s = activity.strip()
+    if not s:
+        return True
+    return bool(_TRANSIT_ACTIVITY_RE.match(s))
+
+
 def _is_non_sightseeing_leg(leg):
-    """Leg 是否「非游览」：完全没有游览证据的 leg（中转 / 起讫点）。
+    """Leg 是否「非游览」：完全没有游览证据的 leg（中转 / 纯机场 / 起讫点）。
 
     判定规则（必须同时满足）：
-      1. 所有 days 都没有 activities（无任何安排的景点 / 活动），且
+      1. 所有 days 都没有非中转类 activities（无实质性景点 / 活动），且
       2. 没有任何 day 是「非中转的实质性停留」——
          即不存在 (该 day 不是 transit_day) 且 (该 day 有 accommodation) 的情况
 
@@ -367,19 +394,24 @@ def _is_non_sightseeing_leg(leg):
     与「胡志明度假 8 晚（无安排景点但每天住酒店休闲）」——前者是非游览，
     后者是度假型 leg 不应被排除。
 
-    用于把「文莱 5 小时中转」「北京返程终点站」这类无任何游览证据的 leg
-    从市场基准 / 覆盖率分母 / 城市评价列表中排除，避免拉低真实游览城市的评分。
+    用于把「文莱 5 小时中转」「多哈纯机场转机」「北京返程终点站」这类无实质游览
+    证据的 leg 从市场基准 / 覆盖率分母 / 城市评价列表 / 统计口径中排除。
     """
     days = leg.get("days", [])
     if not days:
         return True
     for day in days:
-        if day.get("activities"):
+        if any(not _is_transit_only_activity(a) for a in (day.get("activities") or [])):
             return False
     for day in days:
         if not _is_transit_day(day) and day.get("accommodation"):
             return False
     return True
+
+
+def is_sightseeing_leg(leg):
+    """公共判断：leg 是否为有效游览段（非纯中转 / 非纯机场 / 非返程终点）。"""
+    return not _is_non_sightseeing_leg(leg)
 
 
 _CHINESE_CHAR_RE = re.compile(r'[\u4e00-\u9fa5]')

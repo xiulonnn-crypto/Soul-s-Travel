@@ -22,6 +22,7 @@ from services.evaluator import (
     _compute_transport_metrics,
     _evaluate_city,
     _is_non_sightseeing_leg,
+    is_sightseeing_leg,
     generate_evaluation,
 )
 
@@ -268,6 +269,51 @@ class TestIsNonSightseeingLeg:
     def test_empty_days_treated_as_non_sightseeing(self):
         """没有任何 day 的 leg（极端情况）→ 视为非游览。"""
         assert _is_non_sightseeing_leg({"city": "X", "days": []}) is True
+
+    def test_doha_airport_only_transit_leg_is_non_sightseeing(self):
+        """多哈纯机场转机：仅有「多哈国际机场」+ 跨国航班 → 非游览。"""
+        leg = {
+            "city": "多哈",
+            "country": "卡塔尔",
+            "days": [
+                {
+                    "day_number": 1,
+                    "date": "2025-05-01",
+                    "activities": ["多哈国际机场"],
+                    "transport": [
+                        "北京大兴国际机场  01:45-哈马德国际机场  05:55",
+                        "哈马德国际机场  18:30-乔莫·肯雅塔国际机场  23:50",
+                    ],
+                    "accommodation": "SwissLenanaMountHotel",
+                },
+            ],
+        }
+        assert _is_non_sightseeing_leg(leg) is True
+        assert is_sightseeing_leg(leg) is False
+
+    def test_airport_plus_real_activity_remains_sightseeing(self):
+        """机场活动旁若还有实质景点活动（如旧国家皇宫），仍属游览 leg。"""
+        leg = {
+            "city": "吉隆坡",
+            "country": "马来西亚",
+            "days": [
+                {"activities": ["旧国家皇宫", "吉隆坡国际机场"], "transport": [], "accommodation": "Hotel"},
+            ],
+        }
+        assert _is_non_sightseeing_leg(leg) is False
+        assert is_sightseeing_leg(leg) is True
+
+    def test_resort_stay_without_activities_is_sightseeing(self):
+        """度假型停留（无 activities，但非中转日 + 有酒店住宿）仍属游览 leg。"""
+        leg = {
+            "city": "索马湾",
+            "country": "埃及",
+            "days": [
+                {"activities": [], "transport": [], "accommodation": "索马湾喜来登酒店"},
+            ],
+        }
+        assert _is_non_sightseeing_leg(leg) is False
+        assert is_sightseeing_leg(leg) is True
 
 
 # ---------------------------------------------------------------------------

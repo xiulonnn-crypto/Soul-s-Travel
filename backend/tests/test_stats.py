@@ -9,11 +9,14 @@ TRIP_MYANMAR = {
     "traveler_count": 2, "status": "completed",
     "legs": [
         {"order_index": 1, "city": "Mandalay", "country": "缅甸",
-         "start_date": "2019-10-01", "end_date": "2019-10-03", "days": []},
+         "start_date": "2019-10-01", "end_date": "2019-10-03",
+         "days": [{"day_number": 1, "date": "2019-10-01", "activities": ["乌本桥"], "transport": [], "accommodation": "Hotel M"}]},
         {"order_index": 2, "city": "Bagan", "country": "缅甸",
-         "start_date": "2019-10-03", "end_date": "2019-10-05", "days": []},
+         "start_date": "2019-10-03", "end_date": "2019-10-05",
+         "days": [{"day_number": 1, "date": "2019-10-03", "activities": ["蒲甘佛塔"], "transport": [], "accommodation": "Hotel B"}]},
         {"order_index": 3, "city": "Inle", "country": "缅甸",
-         "start_date": "2019-10-05", "end_date": "2019-10-07", "days": []},
+         "start_date": "2019-10-05", "end_date": "2019-10-07",
+         "days": [{"day_number": 1, "date": "2019-10-05", "activities": ["茵莱湖游船"], "transport": [], "accommodation": "Hotel I"}]},
     ],
     "expenses": [{"category": "交通", "amount": 3344, "date": "2019-10-01"},
                  {"category": "住宿", "amount": 1346.52, "date": "2019-10-01"}],
@@ -24,11 +27,14 @@ TRIP_JAPAN = {
     "traveler_count": 2, "status": "completed",
     "legs": [
         {"order_index": 1, "city": "东京", "country": "日本",
-         "start_date": "2019-04-27", "end_date": "2019-04-30", "days": []},
+         "start_date": "2019-04-27", "end_date": "2019-04-30",
+         "days": [{"day_number": 1, "date": "2019-04-27", "activities": ["浅草寺"], "transport": [], "accommodation": "Hotel T"}]},
         {"order_index": 2, "city": "奈良", "country": "[待确认]",
-         "start_date": "2019-04-30", "end_date": "2019-05-02", "days": []},
+         "start_date": "2019-04-30", "end_date": "2019-05-02",
+         "days": [{"day_number": 1, "date": "2019-04-30", "activities": ["奈良公园"], "transport": [], "accommodation": "Hotel N"}]},
         {"order_index": 3, "city": "大阪", "country": "日本",
-         "start_date": "2019-05-02", "end_date": "2019-05-04", "days": []},
+         "start_date": "2019-05-02", "end_date": "2019-05-04",
+         "days": [{"day_number": 1, "date": "2019-05-02", "activities": ["大阪城"], "transport": [], "accommodation": "Hotel O"}]},
     ],
     "expenses": [{"category": "交通", "amount": 5000, "date": "2019-04-27"},
                  {"category": "住宿", "amount": 8000, "date": "2019-04-27"}],
@@ -169,3 +175,104 @@ def test_timeline_by_month_and_companion(client):
     assert companion["结伴"] == 2, "两次旅行 traveler_count=2 都是结伴"
     assert companion["独行"] == 0
     assert companion["家庭/多人"] == 0
+
+
+def test_stats_excludes_transit_airport_return_and_planned_trips():
+    """RULE-001 黄金样例：纯中转、纯机场转机、返程终点与 planned 行程不污染统计。"""
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        c.post("/api/trips", json={
+            "title": "UK Transit Trip",
+            "start_date": "2024-09-28",
+            "end_date": "2024-10-08",
+            "traveler_count": 2,
+            "status": "completed",
+            "legs": [
+                {
+                    "order_index": 0, "city": "斯里巴加湾市", "country": "文莱",
+                    "start_date": "2024-09-28", "end_date": "2024-09-28",
+                    "days": [{"day_number": 1, "date": "2024-09-28", "activities": [],
+                              "transport": ["BI624:北京→斯里巴加湾市", "斯里巴加湾市→伦敦"],
+                              "accommodation": "伦敦摄政公园万豪酒店"}],
+                },
+                {
+                    "order_index": 1, "city": "伦敦", "country": "英国",
+                    "start_date": "2024-09-29", "end_date": "2024-10-03",
+                    "days": [{"day_number": 2, "date": "2024-09-29",
+                              "activities": ["大英博物馆"], "transport": [], "accommodation": "Hotel L"}],
+                },
+                {
+                    "order_index": 2, "city": "爱丁堡", "country": "英国",
+                    "start_date": "2024-10-03", "end_date": "2024-10-07",
+                    "days": [{"day_number": 6, "date": "2024-10-03",
+                              "activities": ["爱丁堡城堡"], "transport": [], "accommodation": "Hotel E"}],
+                },
+                {
+                    "order_index": 3, "city": "北京", "country": "中国",
+                    "start_date": "2024-10-08", "end_date": "2024-10-08",
+                    "days": [{"day_number": 11, "date": "2024-10-08",
+                              "activities": [], "transport": ["伦敦→北京"], "accommodation": ""}],
+                },
+            ],
+            "expenses": [{"category": "住宿", "amount": 10000, "date": "2024-09-29"}],
+        })
+        c.post("/api/trips", json={
+            "title": "Kenya & Egypt Trip",
+            "start_date": "2025-05-01",
+            "end_date": "2025-05-11",
+            "traveler_count": 2,
+            "status": "completed",
+            "legs": [
+                {
+                    "order_index": 0, "city": "多哈", "country": "卡塔尔",
+                    "start_date": "2025-05-01", "end_date": "2025-05-01",
+                    "days": [{"day_number": 1, "date": "2025-05-01",
+                              "activities": ["多哈国际机场"],
+                              "transport": ["北京大兴国际机场 01:45-哈马德国际机场 05:55",
+                                            "哈马德国际机场 18:30-乔莫·肯雅塔国际机场 23:50"],
+                              "accommodation": "SwissLenanaMountHotel"}],
+                },
+                {
+                    "order_index": 1, "city": "索马湾", "country": "埃及",
+                    "start_date": "2025-05-02", "end_date": "2025-05-04",
+                    "days": [{"day_number": 2, "date": "2025-05-02",
+                              "activities": [], "transport": [], "accommodation": "索马湾喜来登酒店"}],
+                },
+            ],
+            "expenses": [{"category": "住宿", "amount": 6000, "date": "2025-05-02"}],
+        })
+        c.post("/api/trips", json={
+            "title": "Planned Future Trip",
+            "start_date": "2027-01-01",
+            "end_date": "2027-01-05",
+            "traveler_count": 2,
+            "status": "planned",
+            "legs": [
+                {"order_index": 0, "city": "巴黎", "country": "法国",
+                 "start_date": "2027-01-01", "end_date": "2027-01-05",
+                 "days": [{"day_number": 1, "date": "2027-01-01",
+                           "activities": ["卢浮宫"], "transport": [], "accommodation": "Hotel P"}]},
+            ],
+            "expenses": [{"category": "机票", "amount": 9999, "date": "2027-01-01"}],
+        })
+
+        ov = c.get("/api/stats/overview").get_json()
+        assert ov["total_trips"] == 2
+        assert ov["total_countries"] == 2
+        assert ov["total_cities"] == 3
+        assert ov["total_continents"] == 2
+        assert ov["world_coverage"] == round(2 / 195 * 100, 1)
+        assert ov["total_expense"] == 16000
+
+        dest = c.get("/api/stats/destinations").get_json()
+        assert dict(dest["countries"]) == {"英国": 1, "埃及": 1}
+        assert dict(dest["cities"]) == {"伦敦": 1, "爱丁堡": 1, "索马湾": 1}
+
+        hl = c.get("/api/stats/highlights").get_json()
+        assert hl["earliest"]["destination_label"] == "英国"
+        assert hl["most_expensive"]["destination_label"] == "英国"
+
+        exp = c.get("/api/stats/expenses").get_json()
+        assert sum(x["total"] for x in exp["by_category"]) == 16000
+        assert len(exp["by_trip"]) == 2
+        assert {x["year"] for x in exp["by_year"]} == {2024, 2025}

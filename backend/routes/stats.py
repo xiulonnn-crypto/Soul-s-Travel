@@ -4,6 +4,7 @@ from sqlalchemy import func, extract
 from database import get_session
 from models import Trip, Expense, TripEvaluation
 from services.continent_map import get_continent, TOTAL_WORLD_COUNTRIES
+from services.evaluator import is_sightseeing_leg
 
 stats_bp = Blueprint("stats", __name__)
 
@@ -17,19 +18,27 @@ def _completed_trips(session):
     ).all()
 
 
+def _valid_sightseeing_legs(trip):
+    """返回该 trip 中所有有效游览 leg（排除纯中转 / 纯机场 / 返程终点）。"""
+    return [
+        leg for leg in trip.legs
+        if is_sightseeing_leg(leg.to_dict(include_days=True))
+    ]
+
+
 def _trip_countries(trip):
-    """返回 trip 去重后的国家列表（排除待确认），顺序按 leg 顺序。"""
+    """返回 trip 去重后的有效游览国家列表（排除待确认及非游览段），顺序按 leg 顺序。"""
     seen = []
-    for leg in trip.legs:
+    for leg in _valid_sightseeing_legs(trip):
         if leg.country and leg.country != PENDING_PLACEHOLDER and leg.country not in seen:
             seen.append(leg.country)
     return seen
 
 
 def _trip_primary_country(trip):
-    """返回该 trip 的代表国家：leg 数最多的国家。用于按国家归属花费。"""
+    """返回该 trip 的代表国家：有效游览 leg 数最多的国家。用于按国家归属花费。"""
     counter = Counter()
-    for leg in trip.legs:
+    for leg in _valid_sightseeing_legs(trip):
         if leg.country and leg.country != PENDING_PLACEHOLDER:
             counter[leg.country] += 1
     if not counter:
@@ -38,9 +47,11 @@ def _trip_primary_country(trip):
 
 
 def _trip_destination_label(trip):
-    """以 leg 顺序拼出目的地标签，中国展示城市，其他国家展示国家名。"""
+    """以有效游览 leg 顺序拼出目的地标签，中国展示城市，其他国家展示国家名。"""
     seen = []
-    for leg in trip.legs:
+    for leg in _valid_sightseeing_legs(trip):
+        if not leg.country or leg.country == PENDING_PLACEHOLDER:
+            continue
         label = leg.city if leg.country == "中国" else leg.country
         if label and label != PENDING_PLACEHOLDER and label not in seen:
             seen.append(label)
@@ -66,13 +77,20 @@ def overview():
         cities = set()
         continents = set()
         for t in trips:
-            for leg in t.legs:
+            for leg in _valid_sightseeing_legs(t):
                 if leg.country and leg.country != PENDING_PLACEHOLDER:
                     countries.add(leg.country)
                     continents.add(get_continent(leg.country))
-                if leg.city and leg.city != PENDING_PLACEHOLDER:
+                if (
+                    leg.city
+                    and leg.city != PENDING_PLACEHOLDER
+                    and leg.country
+                    and leg.country != PENDING_PLACEHOLDER
+                ):
                     cities.add(leg.city)
-        total_expense = session.query(func.sum(Expense.amount)).scalar() or 0
+        total_expense = session.query(func.sum(Expense.amount)).join(Trip).filter(
+            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
+        ).scalar() or 0
 
         first_trip_date = min((t.start_date for t in trips), default=None)
         last_trip_date = max((t.start_date for t in trips), default=None)
@@ -113,8 +131,13 @@ def destinations():
                 trip_continents_seen.add(cont)
             for cont in trip_continents_seen:
                 continent_trips[cont] += 1
-            for leg in trip.legs:
-                if leg.city and leg.city != PENDING_PLACEHOLDER:
+            for leg in _valid_sightseeing_legs(trip):
+                if (
+                    leg.city
+                    and leg.city != PENDING_PLACEHOLDER
+                    and leg.country
+                    and leg.country != PENDING_PLACEHOLDER
+                ):
                     city_counts[leg.city] = city_counts.get(leg.city, 0) + 1
 
         by_continent = sorted(
@@ -145,11 +168,15 @@ def expense_stats():
     try:
         by_category = session.query(
             Expense.category, func.sum(Expense.amount)
-        ).join(Trip).filter(Trip.is_deleted == False).group_by(Expense.category).all()  # noqa: E712
+        ).join(Trip).filter(
+            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
+        ).group_by(Expense.category).all()
 
         by_trip = session.query(
             Trip.id, Trip.title, func.sum(Expense.amount)
-        ).join(Expense).filter(Trip.is_deleted == False).group_by(Trip.id).order_by(Trip.start_date).all()  # noqa: E712
+        ).join(Expense).filter(
+            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
+        ).group_by(Trip.id).order_by(Trip.start_date).all()
 
         trips = _completed_trips(session)
         per_day_trend = []
@@ -166,7 +193,7 @@ def expense_stats():
             extract("year", Trip.start_date).label("year"),
             func.sum(Expense.amount),
         ).join(Expense).filter(
-            Trip.is_deleted == False  # noqa: E712
+            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
         ).group_by("year").order_by("year").all()
 
         country_totals = defaultdict(float)

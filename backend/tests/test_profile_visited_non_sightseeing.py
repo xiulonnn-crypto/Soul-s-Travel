@@ -152,3 +152,23 @@ class TestSyncVisitedExcludesNonSightseeing:
         _sync_visited_destinations(session)
         v = _visited(session)
         assert "文莱" not in v, f"全 non-sightseeing 行程不应贡献任何国家,得到 {v!r}"
+
+    def test_pending_country_and_airport_only_transit_excluded(self, session):
+        """[待确认] 国家与纯机场转机 leg 均不应写入 visited_countries_cities。"""
+        trip = Trip(title="transit-and-pending", start_date=date(2025, 5, 1),
+                    end_date=date(2025, 5, 4), status="completed")
+        session.add(trip)
+        _add_leg(session, trip, 0, "多哈", "卡塔尔", date(2025, 5, 1), date(2025, 5, 1),
+                 [{"activities": ["多哈国际机场"],
+                   "transport": ["北京大兴国际机场-哈马德国际机场", "哈马德国际机场-内罗毕机场"],
+                   "accommodation": "SwissLenanaMountHotel"}])
+        _add_leg(session, trip, 1, "索马湾", "[待确认]", date(2025, 5, 2), date(2025, 5, 3),
+                 [{"activities": [], "transport": [], "accommodation": "索马湾喜来登酒店"}])
+        _add_leg(session, trip, 2, "开罗", "埃及", date(2025, 5, 4), date(2025, 5, 4),
+                 [{"activities": ["金字塔"], "transport": [], "accommodation": "Hotel Cairo"}])
+        session.commit()
+        _sync_visited_destinations(session)
+        v = _visited(session)
+        assert "卡塔尔" not in v
+        assert "[待确认]" not in v
+        assert v == {"埃及": [{"date": "2025-05", "cities": ["开罗"]}]}
