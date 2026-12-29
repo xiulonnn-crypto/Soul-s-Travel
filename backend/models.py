@@ -5,7 +5,22 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from database import Base
-from services.evaluator import _is_non_sightseeing_leg
+from services.evaluator import _is_non_sightseeing_leg, is_sightseeing_leg
+from services.continent_map import get_continent
+
+
+def _parse_tags(raw):
+    if not raw:
+        return []
+    if isinstance(raw, list):
+        return [str(t).strip() for t in raw if str(t).strip()]
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(t).strip() for t in parsed if str(t).strip()]
+    except (json.JSONDecodeError, TypeError):
+        pass
+    return []
 
 
 class Trip(Base):
@@ -17,6 +32,10 @@ class Trip(Base):
     end_date = Column(Date, nullable=False)
     traveler_count = Column(Integer, default=1)
     description = Column(Text)
+    tagline = Column(Text, default="")
+    tags = Column(Text, default="[]")
+    is_featured = Column(Boolean, default=False, nullable=False, server_default="0")
+    is_public = Column(Boolean, default=True, nullable=False, server_default="1")
     cover_image = Column(Text)
     share_token = Column(Text, unique=True)
     status = Column(Text, default="completed")
@@ -29,7 +48,8 @@ class Trip(Base):
     expenses = relationship("Expense", back_populates="trip", cascade="all, delete-orphan")
     evaluation = relationship("TripEvaluation", uselist=False, back_populates="trip")
 
-    def to_dict(self, include_legs=False, include_expenses=False, include_summary=False):
+    def to_dict(self, include_legs=False, include_expenses=False, include_summary=False,
+                redact_expense=False):
         d = {
             "id": self.id,
             "title": self.title,
@@ -37,6 +57,10 @@ class Trip(Base):
             "end_date": self.end_date.isoformat(),
             "traveler_count": self.traveler_count,
             "description": self.description,
+            "tagline": self.tagline or "",
+            "tags": _parse_tags(self.tags),
+            "is_featured": bool(self.is_featured),
+            "is_public": True if self.is_public is None else bool(self.is_public),
             "cover_image": self.cover_image,
             "share_token": self.share_token,
             "status": self.status,
@@ -46,6 +70,9 @@ class Trip(Base):
         if include_summary:
             legs = self.legs
             seen = []
+            valid_countries = []
+            valid_cities = []
+            valid_continents = []
             for leg in legs:
                 label = leg.city if leg.country == "中国" else leg.country
                 if not label or label == "[待确认]":
@@ -55,13 +82,32 @@ class Trip(Base):
                     continue
                 if label not in seen:
                     seen.append(label)
+                if leg.country and leg.country != "[待确认]":
+                    if leg.country not in valid_countries:
+                        valid_countries.append(leg.country)
+                    cont = get_continent(leg.country)
+                    if cont != "其他" and cont not in valid_continents:
+                        valid_continents.append(cont)
+                    if leg.city and leg.city != "[待确认]" and leg.city not in valid_cities:
+                        valid_cities.append(leg.city)
             d["destination_label"] = " · ".join(seen) if seen else ""
             d["leg_count"] = len(legs)
-            d["total_expense"] = sum(e.amount for e in self.expenses)
+            d["valid_countries"] = valid_countries
+            d["valid_cities"] = valid_cities
+            d["valid_continents"] = valid_continents
+            d["days_diff"] = max((self.end_date - self.start_date).days, 0)
+            d["days_inclusive"] = max((self.end_date - self.start_date).days + 1, 1)
+            if not redact_expense:
+                d["total_expense"] = sum(e.amount for e in self.expenses)
             d["evaluation_score"] = self.evaluation.overall_score if self.evaluation else None
         if include_legs:
-            d["legs"] = [leg.to_dict(include_days=True) for leg in self.legs]
-        if include_expenses:
+            legs_data = []
+            for leg in self.legs:
+                ld = leg.to_dict(include_days=True)
+                ld["is_sightseeing"] = is_sightseeing_leg(ld)
+                legs_data.append(ld)
+            d["legs"] = legs_data
+        if include_expenses and not redact_expense:
             d["expenses"] = [e.to_dict() for e in self.expenses]
         return d
 
@@ -188,9 +234,19 @@ class UserProfile(Base):
     household_income = Column(Float, default=1600000)
     annual_travel_budget = Column(Float, default=100000)
     family_description = Column(Text, default="夫妻两人")
+    display_name = Column(Text, default="Soul")
+    bio = Column(Text, default="记录每一次远行，把世界翻成自己的书")
+    home_city = Column(Text, default="北京")
     visited_countries_cities = Column(Text, default="{}")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def to_public_dict(self):
+        return {
+            "display_name": self.display_name or "Soul",
+            "bio": self.bio or "记录每一次远行，把世界翻成自己的书",
+            "home_city": self.home_city or "北京",
+        }
 
     def to_dict(self):
         visited = {}
@@ -204,6 +260,9 @@ class UserProfile(Base):
             "household_income": self.household_income,
             "annual_travel_budget": self.annual_travel_budget,
             "family_description": self.family_description,
+            "display_name": self.display_name or "Soul",
+            "bio": self.bio or "记录每一次远行，把世界翻成自己的书",
+            "home_city": self.home_city or "北京",
             "visited_countries_cities": visited,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

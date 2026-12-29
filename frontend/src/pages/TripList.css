@@ -1,6 +1,60 @@
-.triplist-page .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
-.filter-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; justify-content: space-between; }
-.triplist-page .trip-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
-@media (max-width: 960px) { .triplist-page .trip-list { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 720px) { .triplist-page .trip-list { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 480px) { .triplist-page .trip-list { grid-template-columns: 1fr; } }
+.triplist-page .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.triplist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-bar.triplist-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  justify-content: space-between;
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-search {
+  width: 240px;
+  border-radius: 50px;
+}
+
+.filter-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.triplist-page .trip-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.archive-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (max-width: 1120px) { .triplist-page .trip-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .triplist-page .trip-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .filter-search { width: 100%; }
+  .triplist-page .trip-list { grid-template-columns: 1fr; }
+}

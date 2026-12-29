@@ -4,43 +4,59 @@ import { message } from 'antd'
 import ChatPanel from '../components/ChatPanel'
 import TripForm from '../components/TripForm'
 import { tripApi } from '../services/api'
+import { useViewMode } from '../context/viewMode'
 import { applyAction } from '../utils/applyAction'
 import './TripEditor.css'
 
 const PARSE_STORAGE_PREFIX = 'parse_ref_'
 
+function readInitialParsed(loadTripId, parseRef) {
+  if (loadTripId || !parseRef) return null
+  try {
+    const saved = sessionStorage.getItem(PARSE_STORAGE_PREFIX + parseRef)
+    return saved ? JSON.parse(saved) : null
+  } catch {
+    return null
+  }
+}
+
 export default function TripEditor() {
   const { id } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { isPublicView } = useViewMode()
   const isEdit = Boolean(id)
-  const [parsedData, setParsedData] = useState(null)
-  const tripDataRef = useRef(null)
-  const navigate = useNavigate()
-
   const loadTripId = isEdit ? id : searchParams.get('trip_id')
   const parseRef = searchParams.get('ref')
+  const [parsedData, setParsedData] = useState(() => readInitialParsed(loadTripId, parseRef))
+  const tripDataRef = useRef(parsedData)
+  const navigate = useNavigate()
 
   useEffect(() => {
-    if (loadTripId) {
-      tripApi.get(loadTripId).then(trip => {
-        const { legs, expenses, ...rest } = trip
-        const formatted = { trip: rest, legs: legs || [], expenses: expenses || [] }
-        setParsedData(formatted)
-        tripDataRef.current = formatted
-      }).catch(() => {
-        message.error(isEdit ? '加载行程失败' : '加载调试数据失败')
-      })
-    } else if (parseRef) {
-      try {
-        const saved = sessionStorage.getItem(PARSE_STORAGE_PREFIX + parseRef)
-        if (saved) {
-          const data = JSON.parse(saved)
-          setParsedData(data)
-          tripDataRef.current = data
-        }
-      } catch { /* ignore corrupt data */ }
-    }
-  }, [loadTripId, parseRef])
+    if (!loadTripId) return undefined
+    let cancelled = false
+    tripApi.get(loadTripId).then(trip => {
+      if (cancelled) return
+      const { legs, expenses, ...rest } = trip
+      const formatted = { trip: rest, legs: legs || [], expenses: expenses || [] }
+      setParsedData(formatted)
+      tripDataRef.current = formatted
+    }).catch(() => {
+      if (cancelled) return
+      message.error(isEdit ? '加载行程失败' : '加载调试数据失败')
+    })
+    return () => { cancelled = true }
+  }, [loadTripId, isEdit])
+
+  if (isPublicView) {
+    return (
+      <div className="atlas-paper atlas-error-card" style={{ marginTop: 24 }}>
+        <div className="atlas-eyebrow">LOCAL WORKSPACE</div>
+        <h2 className="atlas-sec-title">当前处于展示预览模式</h2>
+        <p>编辑与新建功能仅在「本地私有」模式下可用。</p>
+        <button type="button" className="atlas-btn-primary" onClick={() => navigate('/')}>返回主页</button>
+      </div>
+    )
+  }
 
   const saveParsedToUrl = (data) => {
     const refKey = Date.now().toString(36)

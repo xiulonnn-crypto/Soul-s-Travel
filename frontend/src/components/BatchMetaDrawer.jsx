@@ -1,0 +1,174 @@
+import { useMemo, useState } from 'react'
+import { Drawer, Button, Input, Switch, message, Progress } from 'antd'
+import { ThunderboltOutlined } from '@ant-design/icons'
+import { tripApi } from '../services/api'
+
+function toRow(t) {
+  return {
+    id: t.id,
+    title: t.title,
+    start_date: t.start_date,
+    destination_label: t.destination_label,
+    tagline: t.tagline || '',
+    tagsText: Array.isArray(t.tags) ? t.tags.join(', ') : '',
+    is_featured: Boolean(t.is_featured),
+    is_public: t.is_public !== false,
+  }
+}
+
+export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) {
+  const completed = useMemo(
+    () => trips.filter(t => t.status === 'completed').sort((a, b) => b.start_date.localeCompare(a.start_date)),
+    [trips]
+  )
+  const [rows, setRows] = useState([])
+  const [wasOpen, setWasOpen] = useState(false)
+  const [drafting, setDrafting] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  // Only seed rows when drawer transitions from closed -> open so background refreshes never discard edits.
+  if (open && !wasOpen) {
+    setRows(completed.map(toRow))
+    setWasOpen(true)
+  }
+  if (!open && wasOpen) {
+    setWasOpen(false)
+  }
+
+  const updateRow = (id, patch) => {
+    setRows(prev => prev.map(r => (r.id === id ? { ...r, ...patch } : r)))
+  }
+
+  const handleDraft = async (onlyEmpty) => {
+    setDrafting(true)
+    try {
+      const res = await tripApi.draftMeta({ only_empty: onlyEmpty })
+      const draftMap = new Map((res.drafts || []).map(d => [d.id, d]))
+      let applied = 0
+      setRows(prev => prev.map(row => {
+        const d = draftMap.get(row.id)
+        if (!d) return row
+        applied += 1
+        return {
+          ...row,
+          tagline: onlyEmpty && row.tagline.trim() ? row.tagline : d.tagline,
+          tagsText: onlyEmpty && row.tagsText.trim() ? row.tagsText : (d.tags || []).join(', '),
+        }
+      }))
+      message.success(applied ? `已草拟 ${applied} 条行程文案，请核对后保存` : '所有行程都已填好文案')
+    } catch {
+      message.error('草拟文案失败')
+    } finally {
+      setDrafting(false)
+    }
+  }
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const items = rows.map(r => ({
+        id: r.id,
+        tagline: r.tagline.trim(),
+        tags: r.tagsText.split(/[,，]/).map(s => s.trim()).filter(Boolean),
+        is_featured: r.is_featured,
+        is_public: r.is_public,
+      }))
+      await tripApi.batchMeta(items)
+      message.success(`已保存 ${items.length} 条行程元信息`)
+      onSaved?.()
+      onClose?.()
+    } catch {
+      message.error('保存失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const filledCount = rows.filter(r => r.tagline.trim()).length
+  const pct = rows.length ? Math.round((filledCount / rows.length) * 100) : 0
+
+  return (
+    <Drawer
+      title="批量整理文案与展示权限"
+      open={open}
+      onClose={onClose}
+      width={620}
+      destroyOnHidden
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 12, color: '#81796d' }}>
+            已填回忆句 {filledCount}/{rows.length}（不会重置评价缓存）
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button onClick={onClose}>取消</Button>
+            <Button type="primary" loading={saving} onClick={handleSave}>保存全部修改</Button>
+          </div>
+        </div>
+      }
+    >
+      <div style={{ marginBottom: 16, padding: 12, borderRadius: 12, background: '#f7f2e9', border: '1px solid #e4dbcd' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+          <span style={{ fontSize: 12, color: '#5b5347' }}>本地规则草拟（无需外部 API 密钥），标签用逗号分隔</span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <Button size="small" icon={<ThunderboltOutlined />} loading={drafting} onClick={() => handleDraft(true)}>
+              草拟空缺项
+            </Button>
+            <Button size="small" loading={drafting} onClick={() => handleDraft(false)}>
+              全部重草拟
+            </Button>
+          </div>
+        </div>
+        <Progress percent={pct} strokeColor="#a4773d" size="small" />
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {rows.map(row => (
+          <div
+            key={row.id}
+            style={{
+              padding: 14,
+              borderRadius: 14,
+              background: '#fffdf9',
+              border: '1px solid #e4dbcd',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <strong style={{ fontSize: 14, color: '#29251f' }}>{row.title}</strong>
+                <span style={{ marginLeft: 8, fontSize: 11, color: '#81796d' }}>
+                  {row.start_date} · {row.destination_label}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span>精选</span>
+                  <Switch size="small" checked={row.is_featured} onChange={v => updateRow(row.id, { is_featured: v })} />
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span>公开</span>
+                  <Switch size="small" checked={row.is_public} onChange={v => updateRow(row.id, { is_public: v })} />
+                </label>
+              </div>
+            </div>
+            <Input
+              size="small"
+              value={row.tagline}
+              maxLength={60}
+              placeholder="一句话回忆（建议 ≤ 40 字）"
+              onChange={e => updateRow(row.id, { tagline: e.target.value })}
+            />
+            <Input
+              size="small"
+              value={row.tagsText}
+              placeholder="标签，如：人文, 美食, 长线"
+              onChange={e => updateRow(row.id, { tagsText: e.target.value })}
+            />
+          </div>
+        ))}
+      </div>
+    </Drawer>
+  )
+}

@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
-import { tripApi } from '../services/api'
+import { dataClient } from '../services/dataClient'
+import { useViewMode } from '../context/viewMode'
 import TimelineNode from '../components/TimelineNode'
 import './Timeline.css'
 
 export default function Timeline() {
+  const { isPublicView } = useViewMode()
   const [trips, setTrips] = useState([])
 
-  useEffect(() => { tripApi.list().then(setTrips).catch(() => {}) }, [])
+  useEffect(() => {
+    let cancelled = false
+    dataClient.listTrips({ publicOnly: isPublicView })
+      .then(data => { if (!cancelled) setTrips(Array.isArray(data) ? data : []) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [isPublicView])
 
   const grouped = {}
   trips.forEach(t => {

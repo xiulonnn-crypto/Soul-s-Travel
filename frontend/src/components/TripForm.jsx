@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
-import { Input, DatePicker, InputNumber, Button, Collapse, Tag, Select } from 'antd'
+import { Input, DatePicker, InputNumber, Button, Collapse, Tag, Select, Switch } from 'antd'
 import { EditOutlined, CheckOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import './TripForm.css'
@@ -136,7 +136,22 @@ const transportLabel = (item) => {
 }
 
 export default function TripForm({ data, onSave }) {
-  const [form, setForm] = useState({ title: '', start_date: '', end_date: '', traveler_count: 1, description: '', legs: [], expenses: [] })
+  const EMPTY_FORM = {
+    title: '',
+    start_date: '',
+    end_date: '',
+    traveler_count: 1,
+    description: '',
+    tagline: '',
+    tags: [],
+    is_featured: false,
+    is_public: true,
+    status: 'completed',
+    legs: [],
+    expenses: [],
+  }
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [lastSyncedData, setLastSyncedData] = useState(null)
   const [dirty, setDirty] = useState(new Set())
   const [activeSection, setActiveSection] = useState('basic')
   const [legsEditing, setLegsEditing] = useState(false)
@@ -146,30 +161,32 @@ export default function TripForm({ data, onSave }) {
   const basicRef = useRef(null)
   const legsRef = useRef(null)
   const expensesRef = useRef(null)
-  const sectionRefs = { basic: basicRef, legs: legsRef, expenses: expensesRef }
 
-  useEffect(() => {
-    if (data) {
-      setForm(prev => {
-        const next = { ...prev }
-        Object.keys(data.trip || {}).forEach(k => {
-          if (!dirty.has(k)) next[k] = data.trip[k]
-        })
-        if (!dirty.has('legs') && data.legs) next.legs = data.legs
-        if (!dirty.has('expenses') && data.expenses) next.expenses = data.expenses
-        return next
+  if (data !== lastSyncedData) {
+    setLastSyncedData(data)
+    if (!data) {
+      setForm(EMPTY_FORM)
+      setDirty(new Set())
+    } else {
+      const next = { ...form }
+      Object.keys(data.trip || {}).forEach(k => {
+        if (!dirty.has(k)) next[k] = data.trip[k]
       })
+      if (!dirty.has('legs') && data.legs) next.legs = data.legs
+      if (!dirty.has('expenses') && data.expenses) next.expenses = data.expenses
+      setForm(next)
     }
-  }, [data])
+  }
 
   useEffect(() => {
     const container = basicRef.current?.closest('.editor-form')
-    if (!container) return
+    if (!container) return undefined
+    const refs = { basic: basicRef, legs: legsRef, expenses: expensesRef }
     const handleScroll = () => {
       const containerTop = container.getBoundingClientRect().top
       let active = 'basic'
       for (const { id } of NAV_ITEMS) {
-        const ref = sectionRefs[id]
+        const ref = refs[id]
         if (ref.current) {
           const rect = ref.current.getBoundingClientRect()
           if (rect.top - containerTop <= 72) active = id
@@ -183,7 +200,8 @@ export default function TripForm({ data, onSave }) {
 
   const scrollToSection = (id) => {
     const container = basicRef.current?.closest('.editor-form')
-    const ref = sectionRefs[id]
+    const refs = { basic: basicRef, legs: legsRef, expenses: expensesRef }
+    const ref = refs[id]
     if (!container || !ref.current) return
     const containerTop = container.getBoundingClientRect().top
     const sectionTop = ref.current.getBoundingClientRect().top
@@ -243,7 +261,11 @@ export default function TripForm({ data, onSave }) {
       end_date: form.end_date,
       traveler_count: form.traveler_count,
       description: form.description,
-      status: 'completed',
+      tagline: form.tagline || '',
+      tags: Array.isArray(form.tags) ? form.tags : [],
+      is_featured: Boolean(form.is_featured),
+      is_public: form.is_public !== false,
+      status: form.status || 'completed',
       legs: form.legs,
       expenses: form.expenses,
     })
@@ -351,6 +373,40 @@ export default function TripForm({ data, onSave }) {
             <label className="f-label">结束</label>
             <DatePicker value={form.end_date ? dayjs(form.end_date) : null}
                         onChange={(d, s) => setField('end_date', s)} style={{ width: '100%' }} />
+          </div>
+        </div>
+        <div className="f-row">
+          <div className="f-group">
+            <label className="f-label">一句话回忆</label>
+            <Input
+              value={form.tagline || ''}
+              maxLength={60}
+              placeholder="例如：赤道草原上的晨光与轻型飞机"
+              onChange={e => setField('tagline', e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="f-row">
+          <div className="f-group">
+            <label className="f-label">主题标签</label>
+            <Select
+              mode="tags"
+              style={{ width: '100%' }}
+              value={Array.isArray(form.tags) ? form.tags : []}
+              placeholder="回车添加标签，如：人文、野奢、海岛"
+              maxCount={6}
+              onChange={v => setField('tags', v)}
+            />
+          </div>
+          <div className="f-group" style={{ flex: '0 0 180px', display: 'flex', flexDirection: 'row', alignItems: 'flex-end', gap: 16, paddingBottom: 4 }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+              <span>首页精选</span>
+              <Switch size="small" checked={Boolean(form.is_featured)} onChange={v => setField('is_featured', v)} />
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+              <span>公开展示</span>
+              <Switch size="small" checked={form.is_public !== false} onChange={v => setField('is_public', v)} />
+            </label>
           </div>
         </div>
       </div>

@@ -1,8 +1,8 @@
 from collections import Counter, defaultdict
-from flask import Blueprint, jsonify
-from sqlalchemy import func, extract
+from datetime import timedelta
+from flask import Blueprint, jsonify, request
 from database import get_session
-from models import Trip, Expense, TripEvaluation
+from models import Trip
 from services.continent_map import get_continent, TOTAL_WORLD_COUNTRIES
 from services.evaluator import is_sightseeing_leg
 
@@ -12,10 +12,29 @@ stats_bp = Blueprint("stats", __name__)
 PENDING_PLACEHOLDER = "[待确认]"
 
 
-def _completed_trips(session):
-    return session.query(Trip).filter(
+def _parse_stats_filters():
+    """Parse optional ?year=YYYY and ?public_only=1 filters."""
+    raw_year = request.args.get("year")
+    year = None
+    if raw_year is not None and raw_year != "" and raw_year.lower() != "all":
+        try:
+            year = int(raw_year)
+        except ValueError:
+            return None, False, (jsonify({"error": "Invalid year parameter"}), 400)
+    public_only = request.args.get("public_only", "").lower() in ("1", "true", "yes")
+    return year, public_only, None
+
+
+def _completed_trips(session, year=None, public_only=False):
+    q = session.query(Trip).filter(
         Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
-    ).all()
+    )
+    if public_only:
+        q = q.filter(Trip.is_public == True)  # noqa: E712
+    trips = q.order_by(Trip.start_date).all()
+    if year is not None:
+        trips = [t for t in trips if t.start_date.year == year]
+    return trips
 
 
 def _valid_sightseeing_legs(trip):
@@ -68,11 +87,18 @@ def _companion_type(count):
 
 @stats_bp.route("/api/stats/overview")
 def overview():
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
     session = get_session()
     try:
-        trips = _completed_trips(session)
+        all_trips = _completed_trips(session, year=None, public_only=public_only)
+        available_years = sorted({t.start_date.year for t in all_trips}, reverse=True)
+        trips = [t for t in all_trips if year is None or t.start_date.year == year]
+
         total_trips = len(trips)
-        total_days = sum((t.end_date - t.start_date).days for t in trips)
+        total_days = sum(max((t.end_date - t.start_date).days, 0) for t in trips)
+        total_days_inclusive = sum(max((t.end_date - t.start_date).days + 1, 1) for t in trips)
         countries = set()
         cities = set()
         continents = set()
@@ -88,22 +114,29 @@ def overview():
                     and leg.country != PENDING_PLACEHOLDER
                 ):
                     cities.add(leg.city)
-        total_expense = session.query(func.sum(Expense.amount)).join(Trip).filter(
-            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
-        ).scalar() or 0
+        hide_expense_totals = public_only and (year is not None or total_trips < 2)
+        total_expense = None if hide_expense_totals else round(sum(_trip_total_expense(t) for t in trips), 2)
+        avg_expense = None if hide_expense_totals else (round(total_expense / total_trips, 2) if total_trips else 0)
+        rated_scores = [t.evaluation.overall_score for t in trips if t.evaluation]
+        avg_score = round(sum(rated_scores) / len(rated_scores), 1) if rated_scores else None
 
         first_trip_date = min((t.start_date for t in trips), default=None)
         last_trip_date = max((t.start_date for t in trips), default=None)
         world_coverage = round(len(countries) / TOTAL_WORLD_COUNTRIES * 100, 1)
 
         return jsonify({
+            "year": year,
+            "available_years": available_years,
             "total_trips": total_trips,
             "total_days": total_days,
+            "total_days_inclusive": total_days_inclusive,
             "total_countries": len(countries),
             "total_cities": len(cities),
             "total_continents": len([c for c in continents if c != "其他"]),
-            "total_expense": round(total_expense, 2),
-            "avg_expense_per_trip": round(total_expense / total_trips, 2) if total_trips else 0,
+            "total_expense": total_expense,
+            "avg_expense_per_trip": avg_expense,
+            "avg_score": avg_score,
+            "rated_count": len(rated_scores),
             "first_trip_date": first_trip_date.isoformat() if first_trip_date else None,
             "last_trip_date": last_trip_date.isoformat() if last_trip_date else None,
             "world_coverage": world_coverage,
@@ -114,23 +147,23 @@ def overview():
 
 @stats_bp.route("/api/stats/destinations")
 def destinations():
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
     session = get_session()
     try:
-        trips = _completed_trips(session)
+        trips = _completed_trips(session, year=year, public_only=public_only)
         country_counts = {}
         city_counts = {}
         continent_countries = defaultdict(set)
         continent_trips = Counter()
-        for trip in trips:
+        country_cities = defaultdict(list)
+        country_trip_records = defaultdict(list)
+
+        for trip in sorted(trips, key=lambda t: t.start_date, reverse=True):
             trip_countries = _trip_countries(trip)
             trip_continents_seen = set()
-            for country in trip_countries:
-                country_counts[country] = country_counts.get(country, 0) + 1
-                cont = get_continent(country)
-                continent_countries[cont].add(country)
-                trip_continents_seen.add(cont)
-            for cont in trip_continents_seen:
-                continent_trips[cont] += 1
+            trip_cities_by_country = defaultdict(list)
             for leg in _valid_sightseeing_legs(trip):
                 if (
                     leg.city
@@ -139,6 +172,31 @@ def destinations():
                     and leg.country != PENDING_PLACEHOLDER
                 ):
                     city_counts[leg.city] = city_counts.get(leg.city, 0) + 1
+                    if leg.city not in trip_cities_by_country[leg.country]:
+                        trip_cities_by_country[leg.country].append(leg.city)
+                    if leg.city not in country_cities[leg.country]:
+                        country_cities[leg.country].append(leg.city)
+
+            for country in trip_countries:
+                country_counts[country] = country_counts.get(country, 0) + 1
+                cont = get_continent(country)
+                continent_countries[cont].add(country)
+                trip_continents_seen.add(cont)
+                record = {
+                    "id": trip.id,
+                    "title": trip.title,
+                    "start_date": trip.start_date.isoformat(),
+                    "end_date": trip.end_date.isoformat(),
+                    "tagline": trip.tagline or "",
+                    "cities": trip_cities_by_country[country],
+                    "evaluation_score": trip.evaluation.overall_score if trip.evaluation else None,
+                }
+                if not public_only:
+                    record["total_expense"] = round(_trip_total_expense(trip), 2)
+                country_trip_records[country].append(record)
+
+            for cont in trip_continents_seen:
+                continent_trips[cont] += 1
 
         by_continent = sorted(
             [
@@ -153,10 +211,22 @@ def destinations():
             key=lambda x: -x["country_count"],
         )
 
+        country_details = [
+            {
+                "country": country,
+                "continent": get_continent(country),
+                "visit_count": count,
+                "cities": country_cities[country],
+                "trips": country_trip_records[country],
+            }
+            for country, count in sorted(country_counts.items(), key=lambda x: -x[1])
+        ]
+
         return jsonify({
             "countries": sorted(country_counts.items(), key=lambda x: -x[1]),
             "cities": sorted(city_counts.items(), key=lambda x: -x[1]),
             "by_continent": by_continent,
+            "country_details": country_details,
         })
     finally:
         session.close()
@@ -164,55 +234,81 @@ def destinations():
 
 @stats_bp.route("/api/stats/expenses")
 def expense_stats():
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
     session = get_session()
     try:
-        by_category = session.query(
-            Expense.category, func.sum(Expense.amount)
-        ).join(Trip).filter(
-            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
-        ).group_by(Expense.category).all()
+        trips = _completed_trips(session, year=year, public_only=public_only)
+        cat_totals = defaultdict(float)
+        year_totals = defaultdict(float)
+        year_trip_counts = Counter()
 
-        by_trip = session.query(
-            Trip.id, Trip.title, func.sum(Expense.amount)
-        ).join(Expense).filter(
-            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
-        ).group_by(Trip.id).order_by(Trip.start_date).all()
+        for t in trips:
+            t_total = _trip_total_expense(t)
+            year_totals[t.start_date.year] += t_total
+            year_trip_counts[t.start_date.year] += 1
+            for e in t.expenses:
+                cat_totals[e.category] += e.amount
 
-        trips = _completed_trips(session)
+        by_category = [
+            {"category": c, "total": round(amt, 2)}
+            for c, amt in sorted(cat_totals.items(), key=lambda x: -x[1])
+        ]
+
+        all_by_year = [
+            {
+                "year": y,
+                "total": round(year_totals[y], 2),
+                "trip_count": year_trip_counts[y],
+            }
+            for y in sorted(year_totals.keys())
+        ]
+
+        if public_only:
+            # RULE-002: 公开态仅展示公开行程数 >= 2 的年份汇总及非单程类别明细，防止反推单程金额
+            public_years = [item for item in all_by_year if item["trip_count"] >= 2]
+            hidden_count = len(all_by_year) - len(public_years)
+            hide_cat = len(trips) < 2
+            return jsonify({
+                "by_category": [] if hide_cat else by_category,
+                "by_year": public_years,
+                "hidden_single_trip_years": hidden_count,
+            })
+
+        by_trip = [
+            {"trip_id": t.id, "title": t.title, "total": round(_trip_total_expense(t), 2)}
+            for t in trips
+            if _trip_total_expense(t) > 0
+        ]
+
         per_day_trend = []
         for t in trips:
             days = max((t.end_date - t.start_date).days, 1)
-            total = sum(e.amount for e in t.expenses)
+            travelers = t.traveler_count or 1
+            total = _trip_total_expense(t)
             per_day_trend.append({
                 "trip_id": t.id,
                 "title": t.title,
-                "per_person_per_day": round(total / t.traveler_count / days, 2),
+                "per_person_per_day": round(total / travelers / days, 2),
             })
-
-        by_year = session.query(
-            extract("year", Trip.start_date).label("year"),
-            func.sum(Expense.amount),
-        ).join(Expense).filter(
-            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
-        ).group_by("year").order_by("year").all()
 
         country_totals = defaultdict(float)
         for t in trips:
             country = _trip_primary_country(t)
             if not country:
                 continue
-            country_totals[country] += sum(e.amount for e in t.expenses)
+            country_totals[country] += _trip_total_expense(t)
         by_country = sorted(
             [{"country": c, "total": round(v, 2)} for c, v in country_totals.items()],
             key=lambda x: -x["total"],
         )
 
         return jsonify({
-            "by_category": [{"category": c, "total": round(t, 2)} for c, t in by_category],
-            "by_trip": [{"trip_id": tid, "title": title, "total": round(amt, 2)}
-                        for tid, title, amt in by_trip],
+            "by_category": by_category,
+            "by_trip": by_trip,
             "per_day_trend": per_day_trend,
-            "by_year": [{"year": int(y), "total": round(amt, 2)} for y, amt in by_year],
+            "by_year": all_by_year,
             "by_country": by_country,
         })
     finally:
@@ -243,10 +339,13 @@ def _highlight_card(trip, value_label, value):
 
 @stats_bp.route("/api/stats/highlights")
 def highlights():
-    """旅行之最：最早 / 最长 / 最贵 / 最省 / 评分最高 / 评分最低。"""
+    """旅行之最：最早 / 最长 / 评分最高 / 最多城市 / 最常复访国；私有态含最贵 / 最省 / 评分最低。"""
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
     session = get_session()
     try:
-        trips = _completed_trips(session)
+        trips = _completed_trips(session, year=year, public_only=public_only)
         result = {
             "earliest": None,
             "longest": None,
@@ -254,6 +353,8 @@ def highlights():
             "cheapest_per_day": None,
             "highest_rated": None,
             "lowest_rated": None,
+            "most_cities": None,
+            "most_visited_country": None,
         }
         if not trips:
             return jsonify(result)
@@ -265,25 +366,60 @@ def highlights():
 
         longest = max(trips, key=lambda t: (t.end_date - t.start_date).days)
         longest_days = (longest.end_date - longest.start_date).days
-        result["longest"] = _highlight_card(longest, "天数", f"{longest_days} 天")
+        result["longest"] = _highlight_card(longest, "晚", f"{longest_days} 晚")
 
-        trips_with_expense = [t for t in trips if _trip_total_expense(t) > 0]
-        if trips_with_expense:
-            most_exp = max(trips_with_expense, key=_trip_total_expense)
-            result["most_expensive"] = _highlight_card(
-                most_exp, "总花费", f"¥{round(_trip_total_expense(most_exp)):,}"
+        def _city_count(t):
+            seen_c = set()
+            for leg in _valid_sightseeing_legs(t):
+                if leg.city and leg.city != PENDING_PLACEHOLDER and leg.country and leg.country != PENDING_PLACEHOLDER:
+                    seen_c.add(leg.city)
+            return len(seen_c)
+
+        most_cities_trip = max(trips, key=_city_count)
+        mc_count = _city_count(most_cities_trip)
+        if mc_count > 0:
+            result["most_cities"] = _highlight_card(
+                most_cities_trip, "城市数", f"{mc_count} 城"
             )
-            # 排除异常低（人均日 <50 元）避免错账干扰
-            valid_cheap = [t for t in trips_with_expense if _trip_per_person_per_day(t) >= 50]
-            if valid_cheap:
-                cheap = min(valid_cheap, key=_trip_per_person_per_day)
-                result["cheapest_per_day"] = _highlight_card(
-                    cheap, "人均日花费", f"¥{round(_trip_per_person_per_day(cheap))}"
-                )
 
-        rated = session.query(Trip).join(TripEvaluation).filter(
-            Trip.status == "completed", Trip.is_deleted == False  # noqa: E712
-        ).all()
+        country_counter = Counter()
+        for t in trips:
+            for c in _trip_countries(t):
+                country_counter[c] += 1
+        if country_counter:
+            top_country, top_visits = country_counter.most_common(1)[0]
+            if top_visits > 1:
+                mv_title = "重访是真爱"
+            elif year is not None:
+                mv_title = "年度到访国"
+            else:
+                mv_title = "到访国家"
+            result["most_visited_country"] = {
+                "trip_id": None,
+                "country": top_country,
+                "title": mv_title,
+                "destination_label": "点击查看该国足迹抽屉",
+                "start_date": None,
+                "value_label": "到访次数",
+                "value": f"{top_country} · {top_visits}次",
+            }
+
+        if not public_only:
+            trips_with_expense = [t for t in trips if _trip_total_expense(t) > 0]
+            if trips_with_expense:
+                most_exp = max(trips_with_expense, key=_trip_total_expense)
+                result["most_expensive"] = _highlight_card(
+                    most_exp, "总花费", f"¥{round(_trip_total_expense(most_exp)):,}"
+                )
+                # 排除异常低（人均日 <50 元）避免错账干扰
+                valid_cheap = [t for t in trips_with_expense if _trip_per_person_per_day(t) >= 50]
+                if valid_cheap:
+                    cheap = min(valid_cheap, key=_trip_per_person_per_day)
+                    result["cheapest_per_day"] = _highlight_card(
+                        cheap, "人均日花费", f"¥{round(_trip_per_person_per_day(cheap))}"
+                    )
+
+        rated = [t for t in trips if t.evaluation is not None]
         if rated:
             highest = max(rated, key=lambda t: t.evaluation.overall_score)
             lowest = min(rated, key=lambda t: t.evaluation.overall_score)
@@ -303,9 +439,12 @@ def highlights():
 @stats_bp.route("/api/stats/timeline")
 def timeline():
     """时间与同行画像：月份分布 + 旅伴类型。"""
+    year, public_only, err = _parse_stats_filters()
+    if err:
+        return err
     session = get_session()
     try:
-        trips = _completed_trips(session)
+        trips = _completed_trips(session, year=year, public_only=public_only)
         by_month = [{"month": m, "trip_count": 0} for m in range(1, 13)]
         companion = Counter()
         for t in trips:
@@ -320,6 +459,82 @@ def timeline():
         return jsonify({
             "by_month": by_month,
             "by_companion": by_companion,
+        })
+    finally:
+        session.close()
+
+
+@stats_bp.route("/api/stats/rhythm")
+def rhythm_matrix():
+    """跨年旅行节律热力矩阵（RULE-005）：按自然日含首尾拆分到 (year, month)。"""
+    _, public_only, err = _parse_stats_filters()
+    if err:
+        return err
+    session = get_session()
+    try:
+        trips = _completed_trips(session, year=None, public_only=public_only)
+        if not trips:
+            return jsonify({
+                "years": [],
+                "min_year": None,
+                "max_year": None,
+                "cells": [],
+                "total_days_inclusive": 0,
+            })
+
+        cell_days = Counter()
+        cell_trips = defaultdict(dict)  # {(y, m): {trip_id: {...}}}
+        total_days = 0
+
+        for trip in trips:
+            if not trip.start_date or not trip.end_date or trip.end_date < trip.start_date:
+                continue
+            dest_label = _trip_destination_label(trip)
+            per_month = Counter()
+            cur = trip.start_date
+            while cur <= trip.end_date:
+                key = (cur.year, cur.month)
+                cell_days[key] += 1
+                per_month[key] += 1
+                total_days += 1
+                cur += timedelta(days=1)
+            for key, days_in_month in per_month.items():
+                cell_trips[key][trip.id] = {
+                    "id": trip.id,
+                    "title": trip.title,
+                    "destination_label": dest_label,
+                    "days_in_month": days_in_month,
+                    "start_date": trip.start_date.isoformat(),
+                    "end_date": trip.end_date.isoformat(),
+                }
+
+        if not cell_days:
+            return jsonify({
+                "years": [],
+                "min_year": None,
+                "max_year": None,
+                "cells": [],
+                "total_days_inclusive": 0,
+            })
+
+        min_year = min(y for y, _ in cell_days.keys())
+        max_year = max(y for y, _ in cell_days.keys())
+        years = list(range(max_year, min_year - 1, -1))
+        cells = []
+        for (y, m), days in sorted(cell_days.items()):
+            cells.append({
+                "year": y,
+                "month": m,
+                "days": days,
+                "trips": list(cell_trips[(y, m)].values()),
+            })
+
+        return jsonify({
+            "years": years,
+            "min_year": min_year,
+            "max_year": max_year,
+            "cells": cells,
+            "total_days_inclusive": total_days,
         })
     finally:
         session.close()

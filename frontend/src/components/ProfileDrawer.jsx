@@ -20,7 +20,7 @@ function VisitedPlaces({ visited = {} }) {
                 const [y, m] = trip.date.split('-')
                 return (
                   <Tag key={`${trip.date}-${i}`} className="visited-tag">
-                    {y}年{parseInt(m)}月 {trip.cities.join('/')}
+                    {y}年{parseInt(m, 10)}月 {trip.cities.join('/')}
                   </Tag>
                 )
               })}
@@ -34,37 +34,59 @@ function VisitedPlaces({ visited = {} }) {
 
 export default function ProfileDrawer({ open, onClose }) {
   const [form] = Form.useForm()
-  const [loading, setLoading] = useState(false)
+  const [loadedKey, setLoadedKey] = useState(false)
   const [saving, setSaving] = useState(false)
   const [visited, setVisited] = useState({})
+  const [errorMsg, setErrorMsg] = useState(null)
 
   useEffect(() => {
-    if (!open) return
-    setLoading(true)
+    if (!open) return undefined
+    let cancelled = false
     profileApi.get()
       .then(data => {
+        if (cancelled) return
         form.setFieldsValue({
+          display_name: data.display_name || 'Soul',
+          bio: data.bio || '记录每一次远行，把世界翻成自己的书',
+          home_city: data.home_city || '北京',
           family_description: data.family_description,
           household_income: data.household_income ? data.household_income / 10000 : undefined,
           annual_travel_budget: data.annual_travel_budget ? data.annual_travel_budget / 10000 : undefined,
         })
         setVisited(data.visited_countries_cities || {})
+        setErrorMsg(null)
+        setLoadedKey(true)
       })
-      .catch(() => message.error('加载个人背景失败'))
-      .finally(() => setLoading(false))
+      .catch(() => {
+        if (cancelled) return
+        setErrorMsg('加载个人背景失败')
+        setLoadedKey(true)
+        message.error('加载个人背景失败')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [open, form])
+
+  const handleClose = () => {
+    setLoadedKey(false)
+    onClose?.()
+  }
 
   const handleSave = async () => {
     const values = await form.validateFields()
     setSaving(true)
     try {
       await profileApi.update({
+        display_name: values.display_name,
+        bio: values.bio,
+        home_city: values.home_city,
         family_description: values.family_description,
         household_income: values.household_income ? values.household_income * 10000 : 0,
         annual_travel_budget: values.annual_travel_budget ? values.annual_travel_budget * 10000 : 0,
       })
       message.success('已保存')
-      onClose()
+      handleClose()
     } catch {
       message.error('保存失败')
     } finally {
@@ -74,19 +96,37 @@ export default function ProfileDrawer({ open, onClose }) {
 
   return (
     <Drawer
-      title="👤 个人背景"
+      title="👤 个人名片与背景"
       open={open}
-      onClose={onClose}
-      width={380}
+      onClose={handleClose}
+      width={400}
       className="profile-drawer"
+      destroyOnHidden
       footer={
         <Button type="primary" block shape="round" loading={saving} onClick={handleSave}>
           保存
         </Button>
       }
     >
-      <Spin spinning={loading}>
+      <Spin spinning={open && !loadedKey}>
+        {errorMsg && <div style={{ color: '#a65e43', marginBottom: 12, fontSize: 12 }}>{errorMsg}</div>}
+        <div className="profile-section-title">🌍 公开主页名片（可导出到公开页）</div>
         <Form form={form} layout="vertical" className="profile-form">
+          <Form.Item label="公开昵称" name="display_name">
+            <Input placeholder="例如：Soul" maxLength={24} />
+          </Form.Item>
+          <Form.Item label="常驻出发城" name="home_city">
+            <Input placeholder="例如：北京" maxLength={16} />
+          </Form.Item>
+          <Form.Item label="旅行宣言" name="bio">
+            <Input.TextArea rows={2} placeholder="一句话介绍你的旅行方式" maxLength={80} />
+          </Form.Item>
+
+          <Divider />
+          <div className="profile-section-title" style={{ marginBottom: 12 }}>
+            🔒 私有财务画像（永不导出到公开页）
+          </div>
+
           <Form.Item label="家庭描述" name="family_description">
             <Input placeholder="例如：夫妻两人" />
           </Form.Item>

@@ -1,36 +1,59 @@
+import { useNavigate } from 'react-router-dom'
+
 const HIGHLIGHT_META = {
-  earliest:         { icon: '🎬', title: '最早的一次',   accent: '#a4773d' },
-  longest:          { icon: '⏱️', title: '最长的一次',   accent: '#78915e' },
-  most_expensive:   { icon: '💎', title: '最贵的一次',   accent: '#bd8548' },
-  cheapest_per_day: { icon: '🪶', title: '最省的人均日', accent: '#2f938c' },
-  highest_rated:    { icon: '⭐', title: '评分最高',     accent: '#8360a4' },
-  lowest_rated:     { icon: '🌀', title: '评分最低',     accent: '#81796d' },
+  earliest:             { icon: '🎬', title: '最早的一次',   accent: '#a4773d' },
+  longest:              { icon: '⏱️', title: '最长的一次',   accent: '#697A45' },
+  highest_rated:        { icon: '⭐', title: '评分最高',     accent: '#765A72' },
+  most_cities:          { icon: '🏙️', title: '最多城市',     accent: '#4F6F7A' },
+  most_visited_country: { icon: '🔁', title: '最常复访国',   accent: '#A65E43' },
+  most_expensive:       { icon: '💎', title: '最贵的一次',   accent: '#bd8548' },
+  cheapest_per_day:     { icon: '🪶', title: '最省的人均日', accent: '#3E7770' },
+  lowest_rated:         { icon: '🧭', title: '评分最低',     accent: '#6D665D' },
 }
 
-const ORDER = ['earliest', 'longest', 'most_expensive', 'cheapest_per_day', 'highest_rated', 'lowest_rated']
+const PRIVATE_ORDER = ['earliest', 'longest', 'highest_rated', 'most_expensive', 'cheapest_per_day', 'lowest_rated']
+const PUBLIC_ORDER = ['earliest', 'longest', 'highest_rated', 'most_cities', 'most_visited_country']
 
-export default function HighlightTimeline({ data }) {
+export default function HighlightTimeline({ data, isPublicView = false, onSelectCountry }) {
+  const navigate = useNavigate()
   if (!data) return null
-  const items = ORDER.filter(k => data[k]).map(k => ({ key: k, ...data[k] }))
+  const order = isPublicView ? PUBLIC_ORDER : PRIVATE_ORDER
+  const items = order.filter(k => data[k]).map(k => ({ key: k, ...data[k] }))
   if (items.length === 0) {
     return <div className="stats-empty">暂无之最数据，去录入一些旅行吧</div>
   }
+
+  const handleClick = (it) => {
+    if (it.country && onSelectCountry) {
+      onSelectCountry(it.country)
+    } else if (it.trip_id) {
+      navigate(`/trips/${it.trip_id}`)
+    }
+  }
+
   return (
     <div className="highlight-grid">
       {items.map((it) => {
         const meta = HIGHLIGHT_META[it.key]
+        const clickable = Boolean((it.country && onSelectCountry) || it.trip_id)
         return (
-          <div key={it.key} className="highlight-card">
+          <button
+            type="button"
+            key={it.key}
+            className={`highlight-card ${clickable ? 'clickable' : ''}`}
+            onClick={() => handleClick(it)}
+            disabled={!clickable}
+          >
             <div className="highlight-head">
               <span className="highlight-icon" style={{ background: `${meta.accent}1a`, color: meta.accent }}>{meta.icon}</span>
               <span className="highlight-title">{meta.title}</span>
             </div>
-            <div className="highlight-value" style={{ color: meta.accent }}>{it.value}</div>
+            <div className="highlight-value atlas-num" style={{ color: meta.accent }}>{it.value}</div>
             <div className="highlight-trip">{it.title}</div>
             {it.destination_label && (
               <div className="highlight-dest">{it.destination_label}</div>
             )}
-          </div>
+          </button>
         )
       })}
     </div>

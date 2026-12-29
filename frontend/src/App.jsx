@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ConfigProvider } from 'antd'
+import { ViewModeProvider } from './context/ViewModeContext'
+import { IS_PUBLIC_BUILD } from './context/viewMode'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import TripList from './pages/TripList'
@@ -12,6 +14,7 @@ import ShareView from './pages/ShareView'
 export default function App() {
   return (
     <ConfigProvider theme={{ token: { colorPrimary: '#a4773d', colorText: '#28251f', colorTextSecondary: '#81796d', colorBgContainer: '#fffdf9', colorBorder: '#ded5c7', borderRadius: 12, fontFamily: "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif" } }}>
+    <ViewModeProvider>
     <BrowserRouter>
       <Routes>
         <Route path="/share/:token" element={<ShareView />} />
@@ -20,16 +23,18 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/trips" element={<TripList />} />
-              <Route path="/trips/new" element={<TripEditor />} />
+              {!IS_PUBLIC_BUILD && <Route path="/trips/new" element={<TripEditor />} />}
               <Route path="/trips/:id" element={<TripDetail />} />
-              <Route path="/trips/:id/edit" element={<TripEditor />} />
+              {!IS_PUBLIC_BUILD && <Route path="/trips/:id/edit" element={<TripEditor />} />}
               <Route path="/timeline" element={<Timeline />} />
               <Route path="/stats" element={<Stats />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Layout>
         } />
       </Routes>
     </BrowserRouter>
+    </ViewModeProvider>
     </ConfigProvider>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Spin, Select, Popover, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { evaluationApi, tripDayApi } from '../services/api'
+import { dataClient } from '../services/dataClient'
 import { CHART_COLORS, EVALUATION_COLORS } from '../utils/chartPalette'
 import './TripEvaluation.css'
 
@@ -36,8 +37,9 @@ function Stars({ score }) {
   )
 }
 
-function DimensionCard({ dimKey, dim }) {
+function DimensionCard({ dimKey, dim, isPublicView }) {
   const meta = DIM_META[dimKey] || { icon: '📊', color: CHART_COLORS.neutral }
+  const isRedactedDim = isPublicView && (dimKey === 'cost' || dimKey === 'accommodation')
   return (
     <div className="eval-dim-card">
       <div className="dim-header">
@@ -47,7 +49,9 @@ function DimensionCard({ dimKey, dim }) {
       <div className="dim-bar-track">
         <div className="dim-bar-fill" style={{ width: `${dim.score}%`, background: meta.color }} />
       </div>
-      <div className="dim-text">{dim.text}</div>
+      <div className="dim-text">
+        {isRedactedDim ? '公开态仅展示维度评分与非金额定性标签' : dim.text}
+      </div>
       {dim.tags && dim.tags.length > 0 && (
         <div className="dim-tags">
           {dim.tags.map((t, i) => (
@@ -61,7 +65,7 @@ function DimensionCard({ dimKey, dim }) {
   )
 }
 
-function CityCard({ city, index, legs }) {
+function CityCard({ city, index, legs, isPublicView }) {
   const [missedSpots, setMissedSpots] = useState(city.missed_spots || [])
   const [openSpot, setOpenSpot] = useState(null)
   const [selectedDayId, setSelectedDayId] = useState(null)
@@ -97,7 +101,7 @@ function CityCard({ city, index, legs }) {
         </div>
         <div className="city-score-pill" style={{ background: scoreBg }}>{city.score}</div>
       </div>
-      <div className="city-card-text">{city.text}</div>
+      {city.text && <div className="city-card-text">{city.text}</div>}
       {city.tags && city.tags.length > 0 && (
         <div className="dim-tags">
           {city.tags.map((t, i) => (
@@ -107,7 +111,7 @@ function CityCard({ city, index, legs }) {
           ))}
         </div>
       )}
-      {missedSpots.length > 0 && (
+      {!isPublicView && missedSpots.length > 0 && (
         <div className="city-missed">
           <span>📍 遗漏景点: </span>
           {missedSpots.map(spot => (
@@ -141,33 +145,40 @@ function CityCard({ city, index, legs }) {
   )
 }
 
-export default function TripEvaluation({ tripId, trip }) {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+export default function TripEvaluation({ tripId, trip, isPublicView = false }) {
+  const requestKey = `${tripId}-${isPublicView ? 'pub' : 'priv'}`
+  const [state, setState] = useState({ key: null, data: null })
   const [regenerating, setRegenerating] = useState(false)
 
-  const fetchEvaluation = () => {
-    setLoading(true)
-    evaluationApi.get(tripId)
-      .then(setData)
-      .catch(() => message.error('加载评价失败'))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(() => { fetchEvaluation() }, [tripId])
+  useEffect(() => {
+    let cancelled = false
+    const key = `${tripId}-${isPublicView ? 'pub' : 'priv'}`
+    dataClient.getEvaluation(tripId, { publicOnly: isPublicView })
+      .then(d => {
+        if (cancelled) return
+        setState({ key, data: d })
+      })
+      .catch(() => {
+        if (cancelled) return
+        message.error('加载评价失败')
+        setState({ key, data: null })
+      })
+    return () => { cancelled = true }
+  }, [tripId, isPublicView])
 
   const handleRegenerate = () => {
     setRegenerating(true)
     evaluationApi.regenerate(tripId)
-      .then(d => { setData(d); message.success('评价已重新生成') })
+      .then(d => { setState({ key: requestKey, data: d }); message.success('评价已重新生成') })
       .catch(() => message.error('重新生成失败'))
       .finally(() => setRegenerating(false))
   }
 
-  if (loading) {
-    return <div className="eval-loading"><Spin size="large" /><p>正在生成行程评价...</p></div>
+  if (state.key !== requestKey) {
+    return <div className="eval-loading"><Spin size="large" /><p>正在加载行程评价...</p></div>
   }
 
+  const data = state.data
   if (!data || !data.evaluation_data) {
     return <div className="eval-loading"><p>暂无评价数据</p></div>
   }
@@ -177,44 +188,42 @@ export default function TripEvaluation({ tripId, trip }) {
 
   return (
     <div className="eval-container">
-      {/* 顶部: 综合评分 */}
       <div className="eval-hero card">
         <ScoreRing score={data.overall_score} />
         <div className="eval-hero-body">
-          <div className="eval-hero-title">{ev.summary}</div>
+          <div className="eval-hero-title">{ev.summary || `综合评价 ${data.overall_score} 分`}</div>
           <Stars score={data.overall_score} />
           <div className="eval-hero-sub">
             综合评分 {data.overall_score} 分
-            {ev.profile_context?.tier_label && <> · 消费层级: {ev.profile_context.tier_label}</>}
-            {' · '}生成于 {data.created_at?.slice(0, 10)}
+            {!isPublicView && ev.profile_context?.tier_label && <> · 消费层级: {ev.profile_context.tier_label}</>}
+            {data.created_at && <> · 生成于 {data.created_at.slice(0, 10)}</>}
           </div>
         </div>
-        <Button
-          className="eval-regen-btn"
-          icon={<ReloadOutlined />}
-          loading={regenerating}
-          onClick={handleRegenerate}
-        >重新生成</Button>
+        {!isPublicView && (
+          <Button
+            className="eval-regen-btn"
+            icon={<ReloadOutlined />}
+            loading={regenerating}
+            onClick={handleRegenerate}
+          >重新生成</Button>
+        )}
       </div>
 
-      {/* 中部: 维度评分 */}
       <div className="eval-dims-grid">
         {Object.entries(dims).map(([key, dim]) => (
-          <DimensionCard key={key} dimKey={key} dim={dim} />
+          <DimensionCard key={key} dimKey={key} dim={dim} isPublicView={isPublicView} />
         ))}
       </div>
 
-      {/* 城市评价 */}
       {ev.cities && ev.cities.length > 0 && (
         <div className="eval-cities card">
           <h3 className="eval-section-title">🏙️ 城市评价</h3>
           {ev.cities.map((city, i) => (
-            <CityCard key={i} city={city} index={i} legs={trip?.legs} />
+            <CityCard key={i} city={city} index={i} legs={trip?.legs} isPublicView={isPublicView} />
           ))}
         </div>
       )}
 
-      {/* 建议 */}
       {ev.suggestions && ev.suggestions.length > 0 && (
         <div className="eval-suggestions card">
           <h3 className="eval-section-title">💡 后续行程建议</h3>

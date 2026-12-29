@@ -280,7 +280,7 @@
   .chart-row { grid-template-columns: 1fr; }
   .stats-hero { padding: 5px 0 17px; }
   .stats-hero-title { font-size: 22px; }
-  .stats-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-overview, .stats-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footprint-section { display: block; height: auto; }
   .footprint-panel, .world-map-panel { height: auto; padding: 18px; }
   .world-map-panel { margin-top: 14px; }
@@ -293,4 +293,44 @@
   .world-map-canvas > div { min-width: 660px; height: 100%; }
   .world-map-swipe-hint { display: block; margin: 0 0 12px; color: var(--muted); font-size: 11px; }
   .footprint-country-list { max-height: none; }
+}
+
+.stats-page-header { margin-bottom: 20px; }
+.stats-page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stats-mode-badge {
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+.stats-mode-badge.pub { background: #f8f1e4; border-color: #dec7a1; color: #8c6330; }
+.stats-mode-badge.priv { background: #eaf0ec; border-color: #c2d0c5; color: #4e6152; }
+.stats-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.stats-chart-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.atlas-paper.stats-private-notice {
+  margin-top: 24px;
+  padding: 24px;
+  text-align: center;
+  border-style: dashed;
+  color: #5b5347;
+}
+.stats-private-notice p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }

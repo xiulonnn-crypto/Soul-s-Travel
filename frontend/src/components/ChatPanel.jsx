@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { Button, Input, Upload } from 'antd'
 import { PaperClipOutlined, SendOutlined } from '@ant-design/icons'
 import { parseApi } from '../services/api'
@@ -10,7 +10,6 @@ export default function ChatPanel({ onParsed, getContextYear }) {
   ])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const fileInputRef = useRef()
 
   const addMsg = (role, text) => setMessages(prev => [...prev, { role, text }])
 

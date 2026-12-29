@@ -134,9 +134,9 @@ def test_highlights_endpoint(client):
     assert data["earliest"]["title"] == "Japan Trip"
     assert data["earliest"]["value"] == "2019-04-27"
 
-    # 日本 2019-04-27 ~ 2019-05-04 = 7 天，缅甸 2019-10-01 ~ 2019-10-07 = 6 天
+    # 日本 2019-04-27 ~ 2019-05-04 = 7 晚，缅甸 2019-10-01 ~ 2019-10-07 = 6 晚
     assert data["longest"]["title"] == "Japan Trip"
-    assert data["longest"]["value"] == "7 天"
+    assert data["longest"]["value"] == "7 晚"
 
     assert data["most_expensive"]["title"] == "Japan Trip"
     assert "¥13,000" in data["most_expensive"]["value"]

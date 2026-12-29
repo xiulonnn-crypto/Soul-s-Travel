@@ -1,93 +1,67 @@
-/* === 浮动动画 === */
-@keyframes card-float {
-  0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-8px); }
-}
-
-@keyframes badge-pulse {
-  0%, 100% { transform: scale(1); }
-  50%       { transform: scale(1.06); }
-}
-
-@keyframes stamp-rock {
-  0%, 100% { transform: rotate(-5deg); }
-  50%       { transform: rotate(0deg); }
-}
-
-@keyframes gloss-pulse {
-  0%, 100% { opacity: 0.3; }
-  50%       { opacity: 0.65; }
-}
-
-/* === 包装层：承载浮动动画 === */
 .trip-card-wrapper {
-  perspective: 1000px;
-  border-radius: 16px;
-  animation: card-float 3s ease-in-out infinite;
-  animation-delay: var(--anim-delay, 0s);
-}
-.trip-card-wrapper:hover {
-  animation-play-state: paused;
+  border-radius: 18px;
+  cursor: pointer;
+  outline: none;
 }
 
-/* === 行程卡片主体 === */
+.trip-card-wrapper:focus-visible .trip-card {
+  border-color: var(--gold-dark, #a4773d);
+  box-shadow: 0 0 0 3px rgba(164, 119, 61, 0.22);
+}
+
 .trip-card {
   position: relative;
   width: 100%;
-  height: 320px;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.1);
+  min-height: 296px;
+  height: 100%;
+  border-radius: 18px;
+  background: linear-gradient(150deg, #fffefa, #f7f1e7);
+  border: 1px solid var(--line, #e4dbcd);
+  box-shadow: var(--shadow, 0 12px 28px rgba(69, 54, 34, 0.075));
   overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.4s ease, box-shadow 0.4s ease;
   display: flex;
   flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
+
 .trip-card-wrapper:hover .trip-card {
-  transform: rotateY(-5deg) rotateX(2deg) scale(1.05);
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.25);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px rgba(69, 54, 34, 0.13);
+  border-color: #d6c5a9;
 }
 
-/* 渐变背景色组 */
-.bg-blue   { background: linear-gradient(135deg, #e6f2ff, #cce5ff); }
-.bg-green  { background: linear-gradient(135deg, #e8f7ee, #d4f0df); }
-.bg-yellow { background: linear-gradient(135deg, #fef6e4, #fdecc8); }
-.bg-pink   { background: linear-gradient(135deg, #fde8ef, #fbd0df); }
-.bg-purple { background: linear-gradient(135deg, #f0e6f6, #e3d0f0); }
-
-/* === 书脊 === */
 .card-spine {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
-  width: 8px;
-  border-radius: 16px 0 0 16px;
+  width: 6px;
+  border-radius: 18px 0 0 18px;
   z-index: 1;
 }
 
-/* === 上段：标题区 === */
-.card-top {
-  padding: 20px 20px 14px 26px;
-  flex: 0 0 auto;
-  position: relative;
-  z-index: 2;
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 16px 22px;
 }
 
-/* 标题行：标题文字 + 天数徽标并排 */
 .card-title-row {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
+
 .card-title {
   flex: 1;
-  font-size: 17px;
-  font-weight: 700;
-  color: #29251f;
-  line-height: 1.4;
-  letter-spacing: 0.2px;
+  font-family: var(--display-font, Georgia, serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink, #29251f);
+  line-height: 1.35;
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -95,149 +69,155 @@
   overflow: hidden;
 }
 
-/* 天数徽标：渐变色 + 脉动 */
 .card-days {
   flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 11px;
   font-weight: 700;
   color: #fff;
-  padding: 3px 10px;
-  border-radius: 50px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  padding: 2px 9px;
+  border-radius: 999px;
   white-space: nowrap;
-  animation: badge-pulse 2s ease-in-out infinite;
-  animation-delay: var(--anim-delay, 0s);
+  font-family: Georgia, serif;
 }
 
-/* 目的地行 */
-.card-dest {
+.card-meta-badges {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
+  gap: 6px;
+}
+
+.card-dest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
   font-weight: 500;
 }
+
 .card-leg {
-  color: #81796d;
-  font-size: 12px;
-  margin-left: 2px;
+  color: var(--muted, #81796d);
+  font-size: 11px;
 }
 
-/* === 中段：居中显示印章 === */
+.card-flag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.card-flag.featured {
+  background: #f5e6cb;
+  color: #8c6330;
+}
+.card-flag.private {
+  background: #ece8e1;
+  color: #6d665d;
+  border: 1px dashed #c8c0b4;
+}
+
+.card-tagline {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #5d564b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.card-tag-chip {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f2ebe0;
+  color: #6d6458;
+  border: 1px solid #e6dccb;
+}
+
 .card-middle {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  z-index: 2;
+  padding: 14px 0;
+  background: radial-gradient(circle, rgba(207, 180, 137, 0.08) 0 36%, transparent 38%);
 }
 
-/* === 评价印章（双圆环 + 白色内芯 + 光泽） === */
 .card-stamp {
-  position: relative;
-  width: 80px;
-  height: 80px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-width: 2px;
-  border-style: solid;
-  outline-width: 3px;
-  outline-style: dashed;
-  outline-offset: 4px;
-  outline-color: inherit;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(4px);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.04);
-  animation: stamp-rock 4s ease-in-out infinite;
-  animation-delay: var(--anim-delay, 0s);
+  border: 2px solid;
+  outline: 2.5px dashed;
+  outline-offset: 3px;
+  background: var(--paper, #fffdf9);
+  transform: rotate(-6deg);
 }
-/* 光泽覆盖层 */
-.card-stamp::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.45) 0%, transparent 60%);
-  pointer-events: none;
-  animation: gloss-pulse 2s ease-in-out infinite;
-  animation-delay: var(--anim-delay, 0s);
-}
-/* 外圈虚线透明度 */
-.stamp-green  { border-color: #16a34a; color: #16a34a; outline-color: rgba(22, 163, 74, 0.4); }
-.stamp-yellow { border-color: #f97316; color: #f97316; outline-color: rgba(249, 115, 22, 0.4); }
-.stamp-red    { border-color: #dc2626; color: #dc2626; outline-color: rgba(220, 38, 38, 0.4); }
+
+.stamp-green { border-color: #697A45; color: #566636; outline-color: rgba(105, 122, 69, 0.38); }
+.stamp-ochre { border-color: #a4773d; color: #8c6330; outline-color: rgba(164, 119, 61, 0.38); }
+.stamp-muted { border-color: #81796d; color: #6d665d; outline-color: rgba(129, 121, 109, 0.35); }
 
 .stamp-score {
-  font-size: 26px;
-  font-weight: 900;
+  font-family: Georgia, serif;
+  font-size: 25px;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -1px;
-  position: relative;
-  z-index: 1;
+  font-variant-numeric: tabular-nums;
 }
+
 .stamp-label {
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.12em;
   margin-top: 2px;
-  opacity: 0.7;
-  position: relative;
-  z-index: 1;
+  opacity: 0.72;
 }
 
-/* === 下段：日期 + 花费 === */
 .card-bottom {
-  padding: 12px 20px 18px 26px;
+  padding-top: 10px;
+  border-top: 1px solid #ece4d7;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  flex: 0 0 auto;
-  position: relative;
-  z-index: 2;
+  gap: 8px;
 }
+
 .card-date {
+  font-family: Georgia, serif;
   font-size: 12px;
-  color: #81796d;
-  line-height: 1.5;
+  color: var(--muted, #81796d);
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
+
 .card-expense {
-  font-size: 18px;
-  font-weight: 800;
-  color: #bd8548;
+  font-family: Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--gold-dark, #a4773d);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-/* === 悬停效果层 === */
-.card-hover-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top right, transparent 60%, rgba(255, 255, 255, 0.2));
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s;
-  z-index: 3;
-}
-.trip-card-wrapper:hover .card-hover-overlay {
-  opacity: 1;
-}
-
-.card-edge-shimmer {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 32px;
-  background: linear-gradient(to left, rgba(255, 255, 255, 0.2), transparent);
-  pointer-events: none;
-  animation: gloss-pulse 3s ease-in-out infinite;
-  animation-delay: var(--anim-delay, 0s);
-  z-index: 3;
+.card-index-label {
+  font-family: Georgia, serif;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #a3998a;
+  text-transform: uppercase;
 }

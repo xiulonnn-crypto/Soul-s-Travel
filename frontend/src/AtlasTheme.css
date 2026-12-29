@@ -97,6 +97,74 @@ body { background-image: radial-gradient(circle at 10% 0, #f4eee4 0, transparent
 .share-page { color: var(--ink); }.share-brand { color: var(--gold-dark); font: 600 11px Georgia, serif !important; letter-spacing: .24em; text-transform: uppercase; }
 .share-page h1 { font-family: var(--display-font); }
 
+/* Shared Travel Atlas v0.2 editorial helpers */
+.atlas-paper {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.atlas-eyebrow {
+  font: 600 10px Georgia, serif;
+  letter-spacing: .24em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.atlas-num {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-sec-title {
+  margin: 0;
+  font: 600 21px var(--display-font);
+  color: var(--ink);
+}
+.atlas-sec-title span {
+  font: 600 10px Georgia, serif;
+  letter-spacing: .22em;
+  color: var(--muted);
+  margin-left: 8px;
+}
+.atlas-btn-primary {
+  background: var(--gold-dark);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 15px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+.atlas-btn-primary:hover { opacity: .9; }
+.atlas-btn-ghost {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease;
+}
+.atlas-btn-ghost:hover { border-color: var(--gold-dark); color: var(--gold-dark); }
+.atlas-error-card {
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+/* Override Home's pseudo-element eyebrow because Atlas Hero renders dynamic mode label */
+.home-page::before { display: none; }
+.trip-card-wrapper { animation: none; }
+.trip-card { height: auto; min-height: 296px; }
+.card-spine { width: 6px; }
+
 @media (max-width: 900px) {
   .stat-row { display: grid; grid-template-columns: repeat(2, 1fr); }
   .main-content { padding: 24px; }
@@ -105,7 +173,7 @@ body { background-image: radial-gradient(circle at 10% 0, #f4eee4 0, transparent
 @media (max-width: 720px) {
   .app-shell { display: block; padding-bottom: 72px; }
   .sidebar { position: fixed; top: auto; bottom: 0; width: 100%; height: 64px; flex-direction: row; justify-content: space-around; padding: 5px 10px; border-right: 0; border-top: 1px solid var(--line); }
-  .sidebar-logo { display: none; }.nav-btn { width: 25%; }
+  .sidebar-logo { display: none; }.nav-btn { flex: 1 1 0; width: 0; min-width: 0; }
   .main-content { width: 100%; padding: 22px 16px; }
   .home-page .page-header, .triplist-page .page-header { flex-wrap: wrap; gap: 16px; }
   .triplist-page .page-header > div:last-child { flex-wrap: wrap; }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Button, Tag, message, Tabs, Modal } from 'antd'
-import { EditOutlined, ShareAltOutlined, DeleteOutlined, ExclamationCircleOutlined } from '@ant-design/icons'
+import { EditOutlined, ShareAltOutlined, DeleteOutlined, ExclamationCircleOutlined, ArrowLeftOutlined } from '@ant-design/icons'
 import { tripApi } from '../services/api'
+import { dataClient } from '../services/dataClient'
+import { useViewMode } from '../context/viewMode'
 import ExpenseTable from '../components/ExpenseTable'
 import TripEvaluation from '../components/TripEvaluation'
 import { CHART_COLORS, EXPENSE_COLORS } from '../utils/chartPalette'
@@ -15,13 +17,13 @@ function DayBlock({ day }) {
     <div className="day-block">
       <div className="day-anchor">📅 Day {day.day_number} · {day.date}</div>
       <div className="day-items-list">
-        {day.transport.map((t, i) => (
+        {(day.transport || []).map((t, i) => (
           <div key={`t${i}`} className="day-item">
             <div className="item-icon transport">✈️</div>
             <div className="item-text"><div className="item-name">{t}</div></div>
           </div>
         ))}
-        {day.activities.map((a, i) => (
+        {(day.activities || []).map((a, i) => (
           <div key={`a${i}`} className="day-item">
             <div className="item-icon spot">🏛</div>
             <div className="item-text"><div className="item-name">{a}</div></div>
@@ -67,14 +69,50 @@ function ExpenseDetail({ expenses = [], travelerCount = 1 }) {
 
 export default function TripDetail() {
   const { id } = useParams()
-  const [trip, setTrip] = useState(null)
   const navigate = useNavigate()
+  const { isPrivate, isPublicView } = useViewMode()
+  const [state, setState] = useState({ loading: true, error: null, trip: null })
 
   useEffect(() => {
-    tripApi.get(id).then(setTrip).catch(() => {})
-  }, [id])
+    let cancelled = false
+    dataClient.getTrip(id, { publicOnly: isPublicView })
+      .then(trip => {
+        if (cancelled) return
+        setState({ loading: false, error: null, trip })
+      })
+      .catch(err => {
+        if (cancelled) return
+        const is404 = err?.status === 404 || err?.response?.status === 404
+        setState({
+          loading: false,
+          error: is404 ? '该行程不存在或未公开展示' : (err?.message || '加载行程失败'),
+          trip: null,
+        })
+      })
+    return () => { cancelled = true }
+  }, [id, isPublicView])
 
-  if (!trip) return <div className="loading">加载中...</div>
+  if (state.loading) return <div className="loading">加载中...</div>
+
+  if (state.error || !state.trip) {
+    return (
+      <div className="detail-page">
+        <div className="atlas-paper atlas-error-card">
+          <div className="atlas-eyebrow">FIELD NOTES</div>
+          <h2 className="atlas-sec-title">{state.error || '未找到行程'}</h2>
+          <button type="button" className="atlas-btn-primary" onClick={() => navigate('/')}>
+            返回旅行地图册
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const trip = state.trip
+  const routeCities = (trip.legs || [])
+    .filter(leg => leg.is_sightseeing !== false && leg.city && leg.city !== '[待确认]')
+    .map(leg => leg.city)
+  const uniqueRoute = routeCities.filter((c, i) => routeCities.indexOf(c) === i)
 
   const handleShare = async () => {
     const { share_token } = await tripApi.createShare(trip.id)
@@ -99,8 +137,21 @@ export default function TripDetail() {
 
   const itineraryTab = (
     <div className="detail-itinerary">
-      {trip.legs && trip.legs.map((leg, i) => (
-        <div key={leg.id} className="leg-section card">
+      {uniqueRoute.length > 0 && (
+        <div className="card detail-route-card">
+          <div className="atlas-eyebrow" style={{ marginBottom: 10 }}>ROUTE OVERVIEW（有效游览路线）</div>
+          <div className="detail-route-chain">
+            {uniqueRoute.map((city, i) => (
+              <span key={`${city}-${i}`} className="detail-route-step">
+                <span className="detail-route-pill">{i + 1}. {city}</span>
+                {i < uniqueRoute.length - 1 && <span className="detail-route-arrow">→</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {(trip.legs || []).map((leg, i) => (
+        <div key={leg.id ?? i} className="leg-section card">
           <div className="leg-header">
             <div className="leg-badge">{i + 1}</div>
             <div>
@@ -108,7 +159,7 @@ export default function TripDetail() {
               <div className="leg-dates">{leg.start_date} ~ {leg.end_date}</div>
             </div>
           </div>
-          {leg.days && leg.days.map(day => <DayBlock key={day.id} day={day} />)}
+          {(leg.days || []).map(day => <DayBlock key={day.id ?? day.day_number} day={day} />)}
         </div>
       ))}
     </div>
@@ -116,33 +167,57 @@ export default function TripDetail() {
 
   const tabItems = [
     { key: 'itinerary', label: '行程', children: itineraryTab },
-    {
+    ...(isPrivate ? [{
       key: 'expenses',
       label: '开销明细',
-      children: <ExpenseDetail expenses={trip.expenses} travelerCount={trip.traveler_count} />
-    },
+      children: <ExpenseDetail expenses={trip.expenses || []} travelerCount={trip.traveler_count} />,
+    }] : []),
     {
       key: 'evaluation',
-      label: '行程评价',
-      children: <TripEvaluation tripId={trip.id} trip={trip} />
+      label: isPublicView ? '行程评价（脱敏）' : '行程评价',
+      children: <TripEvaluation tripId={trip.id} trip={trip} isPublicView={isPublicView} />,
     },
   ]
 
   return (
     <div className="detail-page">
+      <div className="detail-back-row">
+        <button type="button" className="atlas-btn-ghost" onClick={() => navigate(-1)}>
+          <ArrowLeftOutlined /> 返回
+        </button>
+      </div>
       <div className="detail-hero">
-        <h1 className="detail-title">{trip.title}</h1>
-        <div className="detail-chips">
-          <Tag color="blue">📅 {trip.start_date} ~ {trip.end_date}</Tag>
-          <Tag color="green">👥 {trip.traveler_count}人</Tag>
-          <Tag color="cyan">{{ completed: '已完成', planned: '计划中' }[trip.status] || trip.status}</Tag>
+        <div className="detail-hero-main">
+          <div>
+            <h1 className="detail-title">{trip.title}</h1>
+            {trip.tagline && <p className="detail-tagline">“{trip.tagline}”</p>}
+            <div className="detail-chips">
+              <Tag color="gold">📅 {trip.start_date} ~ {trip.end_date}</Tag>
+              <Tag color="default">👥 {trip.traveler_count}人</Tag>
+              <Tag color="green">{{ completed: '已完成', planned: '计划中' }[trip.status] || trip.status}</Tag>
+              {isPrivate && trip.total_expense > 0 && (
+                <Tag color="orange">总计 ¥{Math.round(trip.total_expense).toLocaleString()}</Tag>
+              )}
+              {(trip.tags || []).map(tg => (
+                <Tag key={tg} className="detail-custom-tag">#{tg}</Tag>
+              ))}
+            </div>
+          </div>
+          {trip.evaluation_score != null && (
+            <div className="detail-score-stamp">
+              <span className="atlas-num">{trip.evaluation_score}</span>
+              <small>SCORE</small>
+            </div>
+          )}
         </div>
-        <div className="detail-actions">
-          <Button type="primary" shape="round" icon={<EditOutlined />}
-                  onClick={() => navigate(`/trips/${trip.id}/edit`)}>编辑</Button>
-          <Button shape="round" icon={<ShareAltOutlined />} onClick={handleShare}>分享</Button>
-          <Button shape="round" danger icon={<DeleteOutlined />} onClick={handleDelete}>删除</Button>
-        </div>
+        {isPrivate && (
+          <div className="detail-actions">
+            <Button type="primary" shape="round" icon={<EditOutlined />}
+                    onClick={() => navigate(`/trips/${trip.id}/edit`)}>编辑</Button>
+            <Button shape="round" icon={<ShareAltOutlined />} onClick={handleShare}>分享</Button>
+            <Button shape="round" danger icon={<DeleteOutlined />} onClick={handleDelete}>删除</Button>
+          </div>
+        )}
       </div>
 
       <Tabs defaultActiveKey="itinerary" items={tabItems} className="detail-tabs" />

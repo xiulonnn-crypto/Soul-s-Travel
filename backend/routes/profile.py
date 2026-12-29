@@ -13,6 +13,9 @@ def _get_or_create_profile(session):
         household_income=1600000,
         annual_travel_budget=100000,
         family_description="夫妻两人",
+        display_name="Soul",
+        bio="记录每一次远行，把世界翻成自己的书",
+        home_city="北京",
         visited_countries_cities="{}",
     )
     session.add(profile)
@@ -49,6 +52,19 @@ def get_profile():
         session.close()
 
 
+@profile_bp.route("/api/profile/public", methods=["GET"])
+def get_profile_public():
+    session = get_session()
+    try:
+        profile = _get_or_create_profile(session)
+        return jsonify(profile.to_public_dict())
+    except Exception as e:
+        session.rollback()
+        return jsonify({"error": str(e)}), 500
+    finally:
+        session.close()
+
+
 @profile_bp.route("/api/profile", methods=["PUT"])
 def update_profile():
     session = get_session()
@@ -71,11 +87,12 @@ def update_profile():
                 return jsonify({"error": "annual_travel_budget must be a number"}), 400
             profile.annual_travel_budget = float(v)
 
-        if "family_description" in body:
-            v = body["family_description"]
-            if v is not None and not isinstance(v, str):
-                return jsonify({"error": "family_description must be a string"}), 400
-            profile.family_description = v
+        for str_field in ("family_description", "display_name", "bio", "home_city"):
+            if str_field in body:
+                v = body[str_field]
+                if v is not None and not isinstance(v, str):
+                    return jsonify({"error": f"{str_field} must be a string"}), 400
+                setattr(profile, str_field, v.strip() if isinstance(v, str) else v)
 
         session.commit()
         return jsonify(profile.to_dict())
