@@ -25,10 +25,10 @@ export default function ChatPanel({ onParsed, getContextYear }) {
     try {
       let result
       if (isPitravelUrl(text)) {
-        addMsg('ai', '正在从圆周旅迹读取行程数据，请稍候...')
+        addMsg('ai', '正在读取圆周旅迹行程，请稍候...')
         result = await parseApi.url(text)
       } else if (isQyerUrl(text)) {
-        addMsg('ai', '正在从穷游网抓取行程数据，请稍候...')
+        addMsg('ai', '正在读取穷游行程，请稍候...')
         result = await parseApi.url(text)
       } else {
         result = await parseApi.text(text)
@@ -59,7 +59,7 @@ export default function ChatPanel({ onParsed, getContextYear }) {
         if (result.old_name && result.new_name) {
           addMsg('ai', `已将「${result.old_name}」改名为「${result.new_name}」。`)
         } else {
-          addMsg('ai', '未能识别改名内容，请用格式：[旧名]改名为[新名]')
+          addMsg('ai', '没看懂要改哪个名字，试试这样写：把「旧名称」改名为「新名称」')
         }
       } else {
         addMsg('ai', `解析完成！识别到 ${result.trip?.title || '行程'}，已填入右侧表单。`)
@@ -102,8 +102,8 @@ export default function ChatPanel({ onParsed, getContextYear }) {
       <div className="chat-header">
         <span className="ai-avatar">🤖</span>
         <div>
-          <div className="ai-name">AI 行程助手</div>
-          <div className="ai-tag">Claude</div>
+          <div className="ai-name">智能行程助手</div>
+          <div className="ai-tag">支持文档、图片、链接与文字</div>
         </div>
       </div>
       <div className="chat-body">

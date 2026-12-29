@@ -16,10 +16,10 @@ export function CategoryPie({ data }) {
                strokeWidth={2}>
             {data.map((item, i) => <Cell key={item.category || i} fill={EXPENSE_COLORS[item.category] || CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length]} />)}
           </Pie>
-          <Tooltip {...tooltipStyle} formatter={v => [`¥${Math.round(v).toLocaleString()}`, '汇总']} />
+          <Tooltip {...tooltipStyle} formatter={v => [`¥${Math.round(v).toLocaleString()}`, '花销']} />
         </PieChart>
       </ResponsiveContainer>
-      <div className="pie-legend-list" aria-label="开销类别图例">
+      <div className="pie-legend-list" aria-label="花销分类图例">
         {data.map((item, i) => {
           const pct = total > 0 ? ((item.total / total) * 100).toFixed(1) : '0.0'
           const color = EXPENSE_COLORS[item.category] || CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length]
@@ -41,8 +41,8 @@ export function TripExpenseBar({ data }) {
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={data}>
         <XAxis dataKey="title" tick={axisStyle} />
-        <YAxis tick={axisStyle} />
-        <Tooltip {...tooltipStyle} />
+        <YAxis tick={axisStyle} tickFormatter={v => (v >= 10000 ? `¥${(v / 10000).toFixed(v % 10000 === 0 ? 0 : 1)}万` : `¥${Math.round(v)}`)} />
+        <Tooltip {...tooltipStyle} formatter={v => [`¥${Math.round(v).toLocaleString()}`, '总花销']} />
         <Bar dataKey="total" fill={CHART_COLORS.slate} radius={[6, 6, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -54,8 +54,8 @@ export function PerDayTrend({ data }) {
     <ResponsiveContainer width="100%" height={200}>
       <AreaChart data={data}>
         <XAxis dataKey="title" tick={axisStyle} />
-        <YAxis tick={axisStyle} />
-        <Tooltip {...tooltipStyle} />
+        <YAxis tick={axisStyle} tickFormatter={v => `¥${Math.round(v).toLocaleString()}`} />
+        <Tooltip {...tooltipStyle} formatter={v => [`¥${Math.round(v).toLocaleString()}`, '人均每天']} />
         <defs>
           <linearGradient id="colorPpd" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={CHART_COLORS.slate} stopOpacity={0.18} />
@@ -73,8 +73,8 @@ export function YearExpenseBar({ data }) {
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={data}>
         <XAxis dataKey="year" tick={{ ...axisStyle, fontSize: 12 }} />
-        <YAxis tick={axisStyle} tickFormatter={v => `¥${(v / 1000).toFixed(0)}K`} />
-        <Tooltip {...tooltipStyle} formatter={v => [`¥${v.toLocaleString()}`, '总开销']} />
+        <YAxis tick={axisStyle} tickFormatter={v => (v >= 10000 ? `¥${(v / 10000).toFixed(v % 10000 === 0 ? 0 : 1)}万` : `¥${Math.round(v)}`)} />
+        <Tooltip {...tooltipStyle} formatter={v => [`¥${Math.round(v).toLocaleString()}`, '总花销']} />
         <Bar dataKey="total" radius={[6, 6, 0, 0]}>
           {data.map((item, i) => <Cell key={item.year || i} fill={CHART_COLORS.slate} />)}
         </Bar>

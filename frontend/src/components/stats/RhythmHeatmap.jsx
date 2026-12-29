@@ -66,31 +66,31 @@ export default function RhythmHeatmap({ data, activeYear = 'all' }) {
     return (
       <section className="atlas-paper rhythm-card">
         <div className="rhythm-head">
-          <h2 className="atlas-sec-title">旅行节律 <span>RHYTHM MATRIX</span></h2>
+          <h2 className="atlas-sec-title">出行节律</h2>
         </div>
-        <div className="stats-empty">暂无跨年行程记录</div>
+        <div className="stats-empty">暂无出行记录</div>
       </section>
     )
   }
 
   return (
-    <section className="atlas-paper rhythm-card" aria-label="跨年旅行节律热力矩阵">
+    <section className="atlas-paper rhythm-card" aria-label="历年出行节律">
       <div className="rhythm-head">
         <div>
           <h2 className="atlas-sec-title">
-            {years.length > 1 ? `${years.length} 年旅行节律` : '旅行节律'} <span>RHYTHM MATRIX</span>
+            {years.length > 1 ? `${years.length} 年出行节律` : '出行节律'}
           </h2>
           <p className="rhythm-sub">
-            {yearSpan} · 按自然日含首尾拆分到各月（总计 {data.total_days_inclusive} 天），点击色格查看当月行程
+            {yearSpan} · 按实际出行天数分配到各月（含首尾共 {data.total_days_inclusive} 天），点击格子查看当月行程
           </p>
         </div>
         <div className="rhythm-legend" aria-hidden="true">
-          <span>0d</span>
+          <span>0 天</span>
           <i className="rhythm-swatch" />
           <i className="rhythm-swatch lv1" />
           <i className="rhythm-swatch lv2" />
           <i className="rhythm-swatch lv3" />
-          <span>10d+</span>
+          <span>10 天+</span>
         </div>
       </div>
 
@@ -111,7 +111,7 @@ export default function RhythmHeatmap({ data, activeYear = 'all' }) {
                   className="hm-gap-btn"
                   onClick={() => setExpandGaps(true)}
                 >
-                  ··· {row.from} – {row.to} 休整期（0 天 · 点击展开）
+                  ··· {row.from}–{row.to} 年暂无出行（点击展开）
                 </button>
               )
             }
@@ -134,14 +134,14 @@ export default function RhythmHeatmap({ data, activeYear = 'all' }) {
                       key={key}
                       className={`hm-cell ${lv} ${isYearActive ? 'active-year' : ''} ${selectedKey === key ? 'selected' : ''}`}
                       title={`${row.year}年${month}月 · ${days}天`}
-                      aria-label={`${row.year}年${month}月，在途 ${days} 天`}
+                      aria-label={`${row.year}年${month}月，出行 ${days} 天`}
                       onClick={() => setSelectedKey(prev => (prev === key ? null : key))}
                     >
                       {days}
                     </button>
                   )
                 })}
-                <span className="atlas-num hm-total-col">{row.total}d</span>
+                <span className="atlas-num hm-total-col">{row.total}天</span>
               </div>
             )
           })}
@@ -152,7 +152,7 @@ export default function RhythmHeatmap({ data, activeYear = 'all' }) {
         <div className="hm-detail-bar" role="status">
           <div className="hm-detail-text">
             <strong className="atlas-num">{selectedCell.year}年{selectedCell.month}月</strong>
-            <span> · 在途 <strong>{selectedCell.days}</strong> 天：</span>
+            <span> · 出行 <strong>{selectedCell.days}</strong> 天：</span>
             {selectedCell.trips.map(tr => (
               <button
                 type="button"

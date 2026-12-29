@@ -5,9 +5,9 @@ const HIGHLIGHT_META = {
   longest:              { icon: '⏱️', title: '最长的一次',   accent: '#697A45' },
   highest_rated:        { icon: '⭐', title: '评分最高',     accent: '#765A72' },
   most_cities:          { icon: '🏙️', title: '最多城市',     accent: '#4F6F7A' },
-  most_visited_country: { icon: '🔁', title: '最常复访国',   accent: '#A65E43' },
+  most_visited_country: { icon: '🔁', title: '最常重访国',   accent: '#A65E43' },
   most_expensive:       { icon: '💎', title: '最贵的一次',   accent: '#bd8548' },
-  cheapest_per_day:     { icon: '🪶', title: '最省的人均日', accent: '#3E7770' },
+  cheapest_per_day:     { icon: '🪶', title: '日均最省',     accent: '#3E7770' },
   lowest_rated:         { icon: '🧭', title: '评分最低',     accent: '#6D665D' },
 }
 
@@ -20,7 +20,7 @@ export default function HighlightTimeline({ data, isPublicView = false, onSelect
   const order = isPublicView ? PUBLIC_ORDER : PRIVATE_ORDER
   const items = order.filter(k => data[k]).map(k => ({ key: k, ...data[k] }))
   if (items.length === 0) {
-    return <div className="stats-empty">暂无之最数据，去录入一些旅行吧</div>
+    return <div className="stats-empty">还没有行程记录，添加后这里会展示各项之最</div>
   }
 
   const handleClick = (it) => {

@@ -16,7 +16,7 @@ const CAT_ICONS = { '交通': '✈️', '住宿': '🏨', '餐饮': '🍽', '门
 function DayBlock({ day }) {
   return (
     <div className="day-block">
-      <div className="day-anchor">📅 Day {day.day_number} · {day.date}</div>
+      <div className="day-anchor">📅 第 {day.day_number} 天 · {day.date}</div>
       {day.highlights && (
         <div className="day-highlight-callout">
           <span className="day-highlight-kicker">高光</span>
@@ -92,7 +92,7 @@ export default function TripDetail() {
         const is404 = err?.status === 404 || err?.response?.status === 404
         setState({
           loading: false,
-          error: is404 ? '该行程不存在或未公开展示' : (err?.message || '加载行程失败'),
+          error: is404 ? '找不到这段行程，可能已被删除或暂未公开' : (err?.message || '加载行程失败'),
           trip: null,
         })
       })
@@ -105,7 +105,7 @@ export default function TripDetail() {
     return (
       <div className="detail-page">
         <div className="atlas-paper atlas-error-card">
-          <div className="atlas-eyebrow">FIELD NOTES</div>
+          <div className="atlas-eyebrow">SOUL’S TRAVEL</div>
           <h2 className="atlas-sec-title">{state.error || '未找到行程'}</h2>
           <button type="button" className="atlas-btn-primary" onClick={() => navigate('/')}>
             返回旅行地图册
@@ -123,14 +123,14 @@ export default function TripDetail() {
 
   const handleShare = async () => {
     const { share_token } = await tripApi.createShare(trip.id)
-    message.success(`分享链接: ${window.location.origin}/share/${share_token}`)
+    message.success(`已生成分享链接：${window.location.origin}/share/${share_token}`)
   }
 
   const handleDelete = () => {
     Modal.confirm({
       title: '确认删除',
       icon: <ExclamationCircleOutlined />,
-      content: `确定要删除行程「${trip.title}」吗？删除后将不再显示。`,
+      content: `确定删除「${trip.title}」吗？删除后将从列表和统计中移除。`,
       okText: '删除',
       okType: 'danger',
       cancelText: '取消',
@@ -169,7 +169,7 @@ export default function TripDetail() {
     }] : []),
     {
       key: 'evaluation',
-      label: isPublicView ? '行程评价（脱敏）' : '行程评价',
+      label: '行程评价',
       children: <TripEvaluation tripId={trip.id} trip={trip} isPublicView={isPublicView} />,
     },
   ]
@@ -202,15 +202,15 @@ export default function TripDetail() {
             <div className="detail-stamp-wrap">
               <div className="detail-score-stamp">
                 <span className="atlas-num">{trip.evaluation_score}</span>
-                <small>SCORE</small>
+                <small>评分</small>
               </div>
               {trip.historical_avg_score != null && (() => {
                 const diff = Math.round((trip.evaluation_score - trip.historical_avg_score) * 10) / 10
                 const tone = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat')
-                const text = diff > 0 ? `较历史均分 +${diff}` : (diff < 0 ? `较历史均分 ${diff}` : '持平历史均分')
+                const text = diff > 0 ? `比均分高 ${diff}` : (diff < 0 ? `比均分低 ${Math.abs(diff)}` : '与均分持平')
                 return (
                   <div className={`detail-avg-compare ${tone}`}>
-                    {text}（均 {trip.historical_avg_score}）
+                    {text}（均分 {trip.historical_avg_score}）
                   </div>
                 )
               })()}

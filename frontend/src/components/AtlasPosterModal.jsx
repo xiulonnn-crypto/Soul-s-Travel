@@ -33,7 +33,7 @@ export default function AtlasPosterModal({
   const handleSvg = () => {
     if (!svgString) return
     downloadPosterSvg(svgString, `${fileBase}.svg`)
-    message.success('已导出 SVG 矢量海报')
+    message.success('已下载 SVG 海报')
   }
 
   const handlePng = async () => {
@@ -41,9 +41,9 @@ export default function AtlasPosterModal({
     setExporting(true)
     try {
       await downloadPosterPng(svgString, `${fileBase}.png`, 1080, 1440)
-      message.success('已导出 3:4 PNG 高清海报')
+      message.success('已下载 PNG 高清海报')
     } catch {
-      message.error('PNG 导出失败，请改用 SVG 下载')
+      message.error('PNG 生成失败，请先下载 SVG 文件')
     } finally {
       setExporting(false)
     }
@@ -53,13 +53,13 @@ export default function AtlasPosterModal({
     <Modal
       open={open}
       onCancel={onClose}
-      title={selectedYear === 'all' ? '导出个人旅行生涯海报（3:4）' : `导出 ${selectedYear} 年度旅行海报（3:4）`}
+      title={selectedYear === 'all' ? '导出旅行总结海报（3:4）' : `导出 ${selectedYear} 年度旅行海报（3:4）`}
       width={560}
       centered
       destroyOnHidden
       footer={
         <div className="poster-footer">
-          <span className="poster-note">自动遵循隐私规范，不含单程金额与个人财务画像</span>
+          <span className="poster-note">已自动隐藏花销、预算等隐私信息</span>
           <div className="poster-actions">
             <Button icon={<DownloadOutlined />} onClick={handleSvg}>下载 SVG</Button>
             <Button type="primary" icon={<PictureOutlined />} loading={exporting} onClick={handlePng}>
@@ -73,7 +73,7 @@ export default function AtlasPosterModal({
         {previewUrl && (
           <img
             src={previewUrl}
-            alt="Travel Atlas 3:4 总结海报预览"
+            alt="旅行总结海报预览"
             className="poster-preview-img"
           />
         )}

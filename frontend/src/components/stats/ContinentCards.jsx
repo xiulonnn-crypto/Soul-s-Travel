@@ -5,11 +5,11 @@ const ORDER = ['亚洲', '欧洲', '非洲', '北美洲', '南美洲', '大洋�
 export default function ContinentCards({ data = [] }) {
   const entries = [...data].sort((a, b) => ORDER.indexOf(a.continent) - ORDER.indexOf(b.continent))
   const max = Math.max(1, ...entries.map(item => item.country_count))
-  if (!entries.length) return <div className="stats-empty">尚无足迹，完成行程后这里会出现洲分布。</div>
+  if (!entries.length) return <div className="stats-empty">还没有足迹，完成一段行程后这里会显示大洲分布。</div>
 
   return (
     <div className="continent-distribution">
-      <div className="footprint-kicker">洲际分布 <span>· DISTRIBUTION</span></div>
+      <div className="footprint-kicker">大洲分布</div>
       {entries.map(item => (
         <div className="continent-row" key={item.continent} title={item.countries.join(' · ')}>
           <span className="continent-swatch" style={{ backgroundColor: CONTINENT_COLORS[item.continent] || CONTINENT_COLORS['其他'] }} />

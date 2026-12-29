@@ -34,34 +34,34 @@ def list_wishlist():
 @wishlist_bp.route("/api/wishlist", methods=["POST"])
 def create_wishlist():
     if request.args.get("public_only", "").lower() in ("1", "true", "yes"):
-        return jsonify({"error": "Public mode cannot modify wishlist"}), 403
+        return jsonify({"error": "公开模式下无法修改想去清单"}), 403
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
-        return jsonify({"error": "Invalid JSON body"}), 400
+        return jsonify({"error": "请求格式有误"}), 400
     country = (body.get("country") or "").strip() if isinstance(body.get("country"), str) else ""
     if not country:
-        return jsonify({"error": "country is required"}), 400
+        return jsonify({"error": "请填写国家名称"}), 400
     city = (body.get("city") or "").strip() if isinstance(body.get("city"), str) else ""
     note = (body.get("note") or "").strip() if isinstance(body.get("note"), str) else ""
     if len(country) > 40 or len(city) > 40 or len(note) > 200:
-        return jsonify({"error": "Field length exceeds limit"}), 400
+        return jsonify({"error": "输入内容超过长度限制"}), 400
 
     raw_year = body.get("target_year")
     target_year = None
     if raw_year is not None and raw_year != "":
         if isinstance(raw_year, (bool, float)):
-            return jsonify({"error": "target_year must be an integer"}), 400
+            return jsonify({"error": "目标年份必须是整数"}), 400
         if isinstance(raw_year, str):
             raw_str = raw_year.strip()
             if not raw_str.isdigit():
-                return jsonify({"error": "target_year must be an integer"}), 400
+                return jsonify({"error": "目标年份必须是整数"}), 400
             target_year = int(raw_str)
         elif isinstance(raw_year, int):
             target_year = raw_year
         else:
-            return jsonify({"error": "target_year must be an integer"}), 400
+            return jsonify({"error": "目标年份必须是整数"}), 400
         if not (2000 <= target_year <= 2100):
-            return jsonify({"error": "target_year must be between 2000 and 2100"}), 400
+            return jsonify({"error": "目标年份需在 2000–2100 之间"}), 400
 
     session = get_session()
     try:
@@ -85,12 +85,12 @@ def create_wishlist():
 @wishlist_bp.route("/api/wishlist/<int:item_id>", methods=["DELETE"])
 def delete_wishlist(item_id):
     if request.args.get("public_only", "").lower() in ("1", "true", "yes"):
-        return jsonify({"error": "Public mode cannot modify wishlist"}), 403
+        return jsonify({"error": "公开模式下无法修改想去清单"}), 403
     session = get_session()
     try:
         item = session.get(WishlistPlace, item_id)
         if not item:
-            return jsonify({"error": "Not found"}), 404
+            return jsonify({"error": "未找到该目的地"}), 404
         session.delete(item)
         session.commit()
         return jsonify({"message": "Deleted", "id": item_id})

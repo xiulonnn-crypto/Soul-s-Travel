@@ -47,7 +47,7 @@ export default function TimelineNode({ trip }) {
           <span>{trip.traveler_count}人</span>
           {isPrivate && expense > 0 && (
             <span style={{ fontFamily: 'Georgia, serif', fontWeight: 700, color: '#a4773d' }}>
-              ¥{expense >= 10000 ? `${(expense / 10000).toFixed(1)}w` : Math.round(expense).toLocaleString()}
+              ¥{expense >= 10000 ? `${(expense / 10000).toFixed(1)} 万` : Math.round(expense).toLocaleString()}
             </span>
           )}
         </div>

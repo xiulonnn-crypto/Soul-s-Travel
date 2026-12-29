@@ -92,12 +92,12 @@ export function buildAtlasPosterSvg({
   const bio = Array.from(profile?.bio || '把每一次远行，排成一本可翻阅的纸面地图册').slice(0, 42).join('')
   const years = overview?.available_years || []
   const spanLabel = isAll
-    ? (years.length > 1 ? `${years[years.length - 1]}–${years[0]} CAREER` : (years[0] ? `${years[0]} EDITION` : 'CAREER'))
-    : `${selectedYear} YEAR IN REVIEW`
+    ? (years.length > 1 ? `${years[years.length - 1]}–${years[0]} 全部行程` : (years[0] ? `${years[0]} 年` : '全部行程'))
+    : `${selectedYear} 年度回顾`
 
   const headline = isAll
-    ? `从 ${fmtYearMonth(overview?.first_trip_date) || '出发'} 至今，走过 ${overview?.total_trips ?? 0} 次远方`
-    : `${selectedYear} 年，走过 ${overview?.total_trips ?? 0} 次远方 · ${overview?.total_countries ?? 0} 国`
+    ? `从 ${fmtYearMonth(overview?.first_trip_date) || '出发'} 至今，完成 ${overview?.total_trips ?? 0} 次旅行`
+    : `${selectedYear} 年，完成 ${overview?.total_trips ?? 0} 次旅行 · ${overview?.total_countries ?? 0} 国`
 
   const continentByCountry = new Map(
     (destinations?.by_continent || []).flatMap(item => item.countries.map(c => [c, item.continent]))
@@ -146,15 +146,16 @@ export function buildAtlasPosterSvg({
 
   // 6 KPI tiles (strictly non-monetary!)
   const totalKm = routes?.total_km ?? overview?.total_km ?? 0
-  const kmDisplay = totalKm >= 10000 ? `${(totalKm / 10000).toFixed(1)}w` : totalKm.toLocaleString()
+  const kmDisplay = totalKm >= 10000 ? (totalKm / 10000).toFixed(1) : totalKm.toLocaleString()
+  const kmSub = totalKm >= 10000 ? '万 km' : 'km'
   const laps = routes?.earth_laps ?? overview?.earth_laps ?? 0
   const kpis = [
-    { val: String(overview?.total_trips ?? 0), sub: '', label: '次远方' },
-    { val: String(overview?.total_countries ?? 0), sub: `${overview?.world_coverage ?? 0}%`, label: '有效国 · 解锁地球' },
+    { val: String(overview?.total_trips ?? 0), sub: '', label: '次旅行' },
+    { val: String(overview?.total_countries ?? 0), sub: `${overview?.world_coverage ?? 0}%`, label: '个国家 · 覆盖全球' },
     { val: String(overview?.total_cities ?? 0), sub: '', label: '座城市' },
-    { val: String(overview?.total_days ?? 0), sub: '晚', label: `含首尾 ${overview?.total_days_inclusive ?? 0} 天` },
-    { val: String(overview?.total_continents ?? 0), sub: '', label: '大洲' },
-    { val: kmDisplay, sub: 'km', label: `约绕地球 ${laps} 圈` },
+    { val: String(overview?.total_days ?? 0), sub: '晚', label: `共 ${overview?.total_days_inclusive ?? 0} 天（含首尾）` },
+    { val: String(overview?.total_continents ?? 0), sub: '', label: '个大洲' },
+    { val: kmDisplay, sub: kmSub, label: `约绕地球 ${laps} 圈` },
   ]
   const kpiSvg = kpis.map((k, idx) => {
     const col = idx % 3
@@ -182,8 +183,8 @@ export function buildAtlasPosterSvg({
   })
   const activeYears = allActiveYears.slice(0, 6)
   const rhythmCaption = allActiveYears.length > 6
-    ? 'RHYTHM HEATMAP · 出行节律（近 6 个活跃年）'
-    : 'RHYTHM HEATMAP · 出行节律（按自然日）'
+    ? '出行节律（最近 6 个有出行的年份）'
+    : '出行节律（按月天数）'
 
   const rhythmRowsSvg = activeYears.map((yr, rIdx) => {
     const ry = 890 + rIdx * 23
@@ -220,7 +221,7 @@ export function buildAtlasPosterSvg({
   }).join('')
 
   const stampMain = isAll ? `${overview?.total_countries ?? 0} 国` : `${selectedYear}`
-  const stampSub = isAll ? `${overview?.world_coverage ?? 0}% WORLD` : `${overview?.total_countries ?? 0} COUNTRIES`
+  const stampSub = isAll ? `覆盖全球 ${overview?.world_coverage ?? 0}%` : `到访 ${overview?.total_countries ?? 0} 国`
 
   const topCountriesText = (destinations?.countries || [])
     .slice(0, 6)
@@ -234,7 +235,7 @@ export function buildAtlasPosterSvg({
   <rect x="46" y="46" width="808" height="1108" rx="16" fill="none" stroke="#eee5d6" stroke-width="1"/>
 
   <!-- Editorial Header -->
-  <text x="64" y="92" font-family="Georgia, serif" font-size="12" font-weight="600" letter-spacing="3.2" fill="${CHART_COLORS.muted}">SOUL'S TRAVEL · TRAVEL ATLAS</text>
+  <text x="64" y="92" font-family="Georgia, serif" font-size="12" font-weight="600" letter-spacing="3.2" fill="${CHART_COLORS.muted}">SOUL'S TRAVEL · 旅行地图册</text>
   <text x="836" y="92" text-anchor="end" font-family="Georgia, serif" font-size="12" font-weight="600" letter-spacing="2.4" fill="${CHART_COLORS.ochre}">${esc(spanLabel)}</text>
   <line x1="64" y1="108" x2="836" y2="108" stroke="#e4dbcd" stroke-width="1"/>
 
@@ -264,22 +265,22 @@ export function buildAtlasPosterSvg({
   ${rhythmRowsSvg || `<text x="64" y="920" font-family="'PingFang SC', sans-serif" font-size="12" fill="${CHART_COLORS.muted}">暂无跨年热力数据</text>`}
 
   <!-- Tags & Keywords -->
-  <text x="64" y="1050" font-family="Georgia, serif" font-size="10.5" font-weight="600" letter-spacing="2.2" fill="${CHART_COLORS.muted}">KEYWORDS</text>
+  <text x="64" y="1050" font-family="Georgia, serif" font-size="10.5" font-weight="600" letter-spacing="2.2" fill="${CHART_COLORS.muted}">旅行关键词</text>
   ${tagsSvg}
 
   <!-- Vintage Stamp Seal -->
   <g transform="translate(756, 995) rotate(-8)">
     <circle cx="0" cy="0" r="64" fill="#fffdf9" stroke="${CHART_COLORS.ochre}" stroke-width="2.5"/>
     <circle cx="0" cy="0" r="56" fill="none" stroke="${CHART_COLORS.ochre}" stroke-width="1.2" stroke-dasharray="4 3"/>
-    <text x="0" y="-22" text-anchor="middle" font-family="Georgia, serif" font-size="9" letter-spacing="1.8" fill="${CHART_COLORS.ochre}">ATLAS SEAL</text>
+    <text x="0" y="-22" text-anchor="middle" font-family="'PingFang SC', sans-serif" font-size="9.5" letter-spacing="1.8" fill="${CHART_COLORS.ochre}">旅行印记</text>
     <text x="0" y="10" text-anchor="middle" font-family="'Songti SC', Georgia, serif" font-size="24" font-weight="700" fill="${CHART_COLORS.ink}">${esc(stampMain)}</text>
-    <text x="0" y="31" text-anchor="middle" font-family="Georgia, serif" font-size="9" letter-spacing="1.2" fill="${CHART_COLORS.muted}">${esc(stampSub)}</text>
+    <text x="0" y="31" text-anchor="middle" font-family="'PingFang SC', sans-serif" font-size="9.5" letter-spacing="0.8" fill="${CHART_COLORS.muted}">${esc(stampSub)}</text>
   </g>
 
   <!-- Footer -->
   <line x1="64" y1="1116" x2="836" y2="1116" stroke="#e4dbcd" stroke-width="1"/>
-  <text x="64" y="1140" font-family="'PingFang SC', sans-serif" font-size="11" fill="${CHART_COLORS.muted}">非商业个人旅行档案 · 不含单程花费与隐私信息</text>
-  <text x="836" y="1140" text-anchor="end" font-family="Georgia, serif" font-size="11" fill="${CHART_COLORS.muted}">Generated by Soul's Travel</text>
+  <text x="64" y="1140" font-family="'PingFang SC', sans-serif" font-size="11" fill="${CHART_COLORS.muted}">个人旅行记录 · 仅展示足迹与行程</text>
+  <text x="836" y="1140" text-anchor="end" font-family="Georgia, serif" font-size="11" fill="${CHART_COLORS.muted}">Soul's Travel</text>
 </svg>`
 }
 

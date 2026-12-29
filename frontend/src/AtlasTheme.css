@@ -30,9 +30,9 @@ body { background-image: radial-gradient(circle at 10% 0, #f4eee4 0, transparent
   content: 'SOUL’S TRAVEL  /  TRAVEL ATLAS'; display: block;
   font: 600 10px Georgia, serif; letter-spacing: .25em; color: var(--muted); margin-bottom: 12px;
 }
-.triplist-page::before { content: 'SOUL’S TRAVEL  /  JOURNEYS'; }
-.timeline-page::before { content: 'SOUL’S TRAVEL  /  CHRONICLE'; }
-.detail-page::before { content: 'SOUL’S TRAVEL  /  FIELD NOTES'; }
+.triplist-page::before { content: 'SOUL’S TRAVEL  /  旅程档案'; }
+.timeline-page::before { content: 'SOUL’S TRAVEL  /  时间线'; }
+.detail-page::before { content: 'SOUL’S TRAVEL  /  行程笔记'; }
 .sec-title { font-family: var(--display-font); font-size: 22px; color: var(--ink); font-weight: 600; }
 .stat-row { gap: 14px; }
 .stat-pill { background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 18px; }

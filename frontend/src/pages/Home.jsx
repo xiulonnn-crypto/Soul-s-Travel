@@ -121,7 +121,8 @@ export default function Home() {
 
   const { profile, overview, destinations, highlights, rhythm, routes, wishlist, availableYears } = state
   const totalKm = routes?.total_km ?? overview?.total_km ?? 0
-  const kmText = totalKm >= 10000 ? `${(totalKm / 10000).toFixed(1)}w` : totalKm.toLocaleString()
+  const kmNumText = totalKm >= 10000 ? (totalKm / 10000).toFixed(1) : totalKm.toLocaleString()
+  const kmUnitText = totalKm >= 10000 ? '万 km' : 'km'
   const earthLaps = routes?.earth_laps ?? overview?.earth_laps ?? 0
   const hasEstimatedKm = Boolean(routes?.has_estimated ?? overview?.has_estimated_km)
   const displayName = profile?.display_name || 'Soul'
@@ -187,11 +188,11 @@ export default function Home() {
   const isEmpty = !overview || overview.total_trips === 0
   const headline = isEmpty
     ? (selectedYear === 'all'
-      ? '尚未开启旅行档案，等待第一次远方'
-      : `${selectedYear} 年暂无公开行程记录`)
+      ? '还没有行程记录，准备开启第一次远行'
+      : `${selectedYear} 年暂无公开行程`)
     : (selectedYear === 'all'
-      ? <><span className="atlas-nowrap">从 <span className="hl">{formatYearMonth(overview.first_trip_date)}</span> 出发，</span><span className="atlas-nowrap">已走过 <span className="hl">{overview.total_trips}</span> 次远方</span></>
-      : <><span className="atlas-nowrap"><span className="hl">{selectedYear}</span> 年，走过了 <span className="hl">{overview.total_trips}</span> 次远方 · </span><span className="atlas-nowrap">抵达 <span className="hl">{overview.total_countries}</span> 国</span></>)
+      ? <><span className="atlas-nowrap">从 <span className="hl">{formatYearMonth(overview.first_trip_date)}</span> 出发，</span><span className="atlas-nowrap">已完成 <span className="hl">{overview.total_trips}</span> 次旅行</span></>
+      : <><span className="atlas-nowrap"><span className="hl">{selectedYear}</span> 年，完成了 <span className="hl">{overview.total_trips}</span> 次旅行 · </span><span className="atlas-nowrap">到访 <span className="hl">{overview.total_countries}</span> 国</span></>)
 
   return (
     <div className="home-page atlas-home">
@@ -199,7 +200,7 @@ export default function Home() {
       <header className="atlas-hero">
         <div className="atlas-hero-top">
           <div className="atlas-eyebrow">
-            SOUL’S TRAVEL &nbsp;/&nbsp; TRAVEL ATLAS &nbsp;·&nbsp; {isPublicView ? 'PUBLIC EDITION' : 'LOCAL WORKSPACE'}
+            SOUL’S TRAVEL &nbsp;/&nbsp; 旅行地图册 &nbsp;·&nbsp; {isPublicView ? '公开版' : '仅自己可见'}
           </div>
           {availableYears.length > 0 && (
             <div className="atlas-year-pills" role="tablist" aria-label="年份切换">
@@ -250,7 +251,7 @@ export default function Home() {
             {isPrivate && (
               <>
                 <button type="button" className="atlas-btn-ghost" onClick={() => navigate('/trips?open=meta')}>
-                  批量整理文案
+                  整理简介与标签
                 </button>
                 <button type="button" className="atlas-btn-primary" onClick={() => navigate('/trips/new')}>
                   + 新建行程
@@ -265,14 +266,14 @@ export default function Home() {
       <section className="atlas-kpi-grid" aria-label="核心旅行指标">
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">{overview?.total_trips ?? 0}</div>
-          <div className="atlas-kpi-label">次远方</div>
+          <div className="atlas-kpi-label">次旅行</div>
         </div>
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">
             {overview?.total_countries ?? 0}
             <small>{overview?.world_coverage ?? 0}%</small>
           </div>
-          <div className="atlas-kpi-label">有效游览国 · 解锁地球</div>
+          <div className="atlas-kpi-label">个国家 · 覆盖全球</div>
         </div>
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">{overview?.total_cities ?? 0}</div>
@@ -283,19 +284,19 @@ export default function Home() {
             {overview?.total_days ?? 0}
             <small>晚</small>
           </div>
-          <div className="atlas-kpi-label">在途（含首尾 {overview?.total_days_inclusive ?? 0} 天）</div>
+          <div className="atlas-kpi-label">共 {overview?.total_days_inclusive ?? 0} 天（含首尾）</div>
         </div>
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">{overview?.total_continents ?? 0}</div>
-          <div className="atlas-kpi-label">大洲</div>
+          <div className="atlas-kpi-label">个大洲</div>
         </div>
         <div className="atlas-kpi-card">
           <div className="atlas-kpi-val atlas-num">
-            {kmText}
-            <small>km</small>
+            {kmNumText}
+            <small>{kmUnitText}</small>
           </div>
           <div className="atlas-kpi-label">
-            约绕地球 {earthLaps} 圈{hasEstimatedKm ? '（估算）' : ''}
+            约绕地球 {earthLaps} 圈{hasEstimatedKm ? '（含估算）' : ''}
           </div>
         </div>
       </section>
@@ -304,7 +305,7 @@ export default function Home() {
       <section className="atlas-footprint-split" aria-label="世界足迹与交互世界地图">
         <div className="atlas-paper atlas-fp-panel">
           <div className="atlas-fp-head">
-            <h2 className="atlas-sec-title">世界足迹 <span>FOOTPRINT</span></h2>
+            <h2 className="atlas-sec-title">世界足迹</h2>
             <div className="atlas-fp-head-actions">
               {(isPrivate || wishlist.length > 0) && (
                 <button
@@ -315,7 +316,7 @@ export default function Home() {
                   想去清单{wishlist.length > 0 ? ` (${wishlist.length})` : ''}
                 </button>
               )}
-              <span className="atlas-fp-hint">点击国家看行程</span>
+              <span className="atlas-fp-hint">点击国家查看行程</span>
             </div>
           </div>
 
@@ -348,19 +349,19 @@ export default function Home() {
           </div>
 
           <p className="atlas-fp-note">
-            已按统一口径排除纯中转、纯机场与返程城市；点击任意点位或国家标签打开足迹抽屉。
+            不含纯中转、机场停留与返程城市；点击国家标签或地图标记查看详情。
           </p>
         </div>
 
         <div className="atlas-paper atlas-map-panel">
           <div className="atlas-map-head">
-            <h2 className="atlas-sec-title">世界地图 <span>WORLD MAP</span></h2>
+            <h2 className="atlas-sec-title">世界地图</h2>
             <div className="atlas-map-head-right">
               <div className="atlas-seg atlas-map-modes" role="tablist" aria-label="地图视图切换">
                 {[
-                  ['pins', '坐标点位'],
-                  ['routes', '航线弧线'],
-                  ['choropleth', '国家着色'],
+                  ['pins', '地点标记'],
+                  ['routes', '航线'],
+                  ['choropleth', '区域填色'],
                 ].map(([key, label]) => (
                   <button
                     type="button"
@@ -405,17 +406,17 @@ export default function Home() {
           <div className="atlas-map-foot">
             <span>
               {mapMode === 'routes'
-                ? `大圆航线从「${routes?.home_city || homeCity}」出发 · 累计约 ${totalKm.toLocaleString()} km`
+                ? `从「${routes?.home_city || homeCity}」出发的往返航线 · 累计约 ${totalKm.toLocaleString()} km`
                 : mapMode === 'choropleth'
-                  ? '着色深浅对应累计到访次数 · 点击国家查看足迹'
-                  : '可滚轮缩放与拖拽探索 · 标签自动避让'}
+                  ? '颜色越深代表去过次数越多 · 点击国家查看行程'
+                  : '支持滚轮缩放与拖拽查看 · 点击国家查看行程'}
             </span>
             <span>
               {mapMode === 'routes'
-                ? '菱形原点标记常驻出发城 · 点击城市/国家查看足迹'
+                ? '菱形标出出发城市 · 点击圆点或国家查看行程'
                 : mapMode === 'choropleth'
-                  ? '注：常驻国“中国”按规范不在地图着色'
-                  : '注：常驻国“中国”按规范不在地图打点'}
+                  ? '国内行程已计入统计 · 地图仅填色境外国家'
+                  : '国内行程已计入统计 · 地图仅标记境外国家'}
             </span>
           </div>
         </div>
@@ -435,9 +436,9 @@ export default function Home() {
       {/* 可点击旅行之最 Bento */}
       <section className="atlas-block">
         <div className="atlas-block-head">
-          <h2 className="atlas-sec-title">旅行之最 <span>HIGHLIGHTS</span></h2>
+          <h2 className="atlas-sec-title">旅行之最</h2>
           <span className="atlas-block-desc">
-            {isPublicView ? '公开态已隐藏“最贵 / 最省”，全卡可点击' : '私有态展示完整 6 项，全卡可点击'}
+            {isPublicView ? '点击任意卡片查看对应行程（已隐藏花销类记录）' : '点击任意卡片查看对应行程'}
           </span>
         </div>
         <HighlightTimeline
@@ -451,9 +452,9 @@ export default function Home() {
       <section className="atlas-block">
         <div className="atlas-block-head gallery-head">
           <div>
-            <h2 className="atlas-sec-title">精选旅程 <span>FEATURED JOURNEYS</span></h2>
+            <h2 className="atlas-sec-title">精选旅程</h2>
             <p className="atlas-block-desc">
-              {isPublicView ? '纯排版书脊卡片 · 公开态已隐藏单程金额' : '纯排版书脊卡片 · 私有态展示单程总花费'}
+              {isPublicView ? '点击卡片查看完整行程（已隐藏花销金额）' : '点击卡片查看完整行程与花销明细'}
             </p>
           </div>
           <div className="atlas-gallery-controls">

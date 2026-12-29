@@ -63,17 +63,17 @@ export default function Layout({ children }) {
             type="button"
             className={`nav-btn mode-toggle-btn ${isPublicView ? 'preview-on' : ''}`}
             onClick={togglePreview}
-            title={isPublicView ? '当前为展示预览模式，点击切回本地私有' : '点击预览公开展示效果'}
+            title={isPublicView ? '正在预览公开页面，点击退出预览' : '预览别人看到的公开页面'}
           >
             <span className="nav-icon">{isPublicView ? <EyeOutlined /> : <LockOutlined />}</span>
-            <span className="nav-label">{isPublicView ? '预览中' : '私有'}</span>
+            <span className="nav-label">{isPublicView ? '预览中' : '预览'}</span>
           </button>
         )}
       </nav>
       <main className="main-content">
         {!isPublicBuild && isPublicView && (
           <div className="preview-banner" role="status">
-            <span>正在预览「公开展示模式」：已隐藏单程金额、私有账单与编辑入口，且过滤非公开行程。</span>
+            <span>正在预览公开页面：已隐藏花销明细、编辑按钮和未公开的行程。</span>
             <button type="button" onClick={togglePreview}>退出预览</button>
           </div>
         )}

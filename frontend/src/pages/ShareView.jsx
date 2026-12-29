@@ -25,9 +25,9 @@ export default function ShareView() {
     return (
       <div className="share-page">
         <div className="share-hero" style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <div className="atlas-eyebrow">SOUL’S TRAVEL · SHARED ATLAS</div>
+          <div className="atlas-eyebrow">SOUL’S TRAVEL · 分享页</div>
           <h1 style={{ fontFamily: 'var(--display-font, Georgia, serif)', fontSize: 22, marginTop: 10 }}>
-            行程不存在或已取消分享
+            找不到这段行程，或分享链接已失效
           </h1>
         </div>
       </div>
@@ -48,7 +48,7 @@ export default function ShareView() {
     <div className="share-page">
       <header className="share-hero">
         <div className="atlas-eyebrow" style={{ marginBottom: 10 }}>
-          {trip.display_name || "SOUL'S TRAVEL"} &nbsp;/&nbsp; SHARED JOURNEY · 只读脱敏版
+          {trip.display_name || "SOUL'S TRAVEL"} &nbsp;/&nbsp; 分享行程 · 仅可查看
         </div>
         <div className="detail-hero-main">
           <div>
@@ -69,12 +69,12 @@ export default function ShareView() {
             <div className="detail-stamp-wrap">
               <div className="detail-score-stamp">
                 <span className="atlas-num">{trip.evaluation_score}</span>
-                <small>SCORE</small>
+                <small>评分</small>
               </div>
               {scoreDiff != null && (
                 <div className={`detail-avg-compare ${scoreDiff > 0 ? 'up' : (scoreDiff < 0 ? 'down' : 'flat')}`}>
-                  {scoreDiff > 0 ? `较历史均分 +${scoreDiff}` : (scoreDiff < 0 ? `较历史均分 ${scoreDiff}` : '持平历史均分')}
-                  （均 {trip.historical_avg_score}）
+                  {scoreDiff > 0 ? `比均分高 ${scoreDiff}` : (scoreDiff < 0 ? `比均分低 ${Math.abs(scoreDiff)}` : '与均分持平')}
+                  （均分 {trip.historical_avg_score}）
                 </div>
               )}
             </div>
@@ -85,8 +85,8 @@ export default function ShareView() {
       <MiniRouteMap route={trip.route} fallbackCities={uniqueRoute} />
 
       {pubEval && (
-        <section className="share-eval-card" aria-label="脱敏评价摘要">
-          <div className="atlas-eyebrow" style={{ marginBottom: 8 }}>TRIP EVALUATION · 脱敏评价</div>
+        <section className="share-eval-card" aria-label="行程评价">
+          <div className="atlas-eyebrow" style={{ marginBottom: 8 }}>行程评价</div>
           {pubEval.summary && (
             <p style={{ margin: 0, fontSize: 14, color: '#3f382e', lineHeight: 1.65 }}>
               {pubEval.summary}
@@ -131,7 +131,7 @@ export default function ShareView() {
           </div>
           {(leg.days || []).map(day => (
             <div key={day.id ?? day.day_number} className="day-block">
-              <div className="day-anchor">📅 Day {day.day_number} · {day.date}</div>
+              <div className="day-anchor">📅 第 {day.day_number} 天 · {day.date}</div>
               {day.highlights && (
                 <div className="day-highlight-callout">
                   <span className="day-highlight-kicker">高光</span>
@@ -155,7 +155,7 @@ export default function ShareView() {
       ))}
 
       <footer className="share-footer">
-        Soul’s Travel · 纸面地图册分享页（已自动隐藏单程花费与隐私背景）
+        Soul’s Travel · 旅行分享页（已自动隐藏花销与个人隐私）
       </footer>
     </div>
   )

@@ -104,43 +104,43 @@ export default function ProfileDrawer({ open, onClose }) {
       destroyOnHidden
       footer={
         <Button type="primary" block shape="round" loading={saving} onClick={handleSave}>
-          保存
+          保存设置
         </Button>
       }
     >
       <Spin spinning={open && !loadedKey}>
         {errorMsg && <div style={{ color: '#a65e43', marginBottom: 12, fontSize: 12 }}>{errorMsg}</div>}
-        <div className="profile-section-title">🌍 公开主页名片（可导出到公开页）</div>
+        <div className="profile-section-title">🌍 公开名片（会显示在公开主页）</div>
         <Form form={form} layout="vertical" className="profile-form">
           <Form.Item label="公开昵称" name="display_name">
             <Input placeholder="例如：Soul" maxLength={24} />
           </Form.Item>
-          <Form.Item label="常驻出发城" name="home_city">
+          <Form.Item label="常住城市" name="home_city">
             <Input placeholder="例如：北京" maxLength={16} />
           </Form.Item>
-          <Form.Item label="旅行宣言" name="bio">
+          <Form.Item label="个人简介" name="bio">
             <Input.TextArea rows={2} placeholder="一句话介绍你的旅行方式" maxLength={80} />
           </Form.Item>
 
           <Divider />
           <div className="profile-section-title" style={{ marginBottom: 12 }}>
-            🔒 私有财务画像（永不导出到公开页）
+            🔒 个人预算背景（仅自己可见，不会公开）
           </div>
 
-          <Form.Item label="家庭描述" name="family_description">
+          <Form.Item label="家庭情况" name="family_description">
             <Input placeholder="例如：夫妻两人" />
           </Form.Item>
-          <Form.Item label="年薪税后（万）" name="household_income">
+          <Form.Item label="税后年收入（万元）" name="household_income">
             <InputNumber min={0} placeholder="例如：160" style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item label="年旅游预算（万）" name="annual_travel_budget">
+          <Form.Item label="年度旅行预算（万元）" name="annual_travel_budget">
             <InputNumber min={0} placeholder="例如：5" style={{ width: '100%' }} />
           </Form.Item>
         </Form>
 
         <Divider />
 
-        <div className="profile-section-title">🗺 去过的地方</div>
+        <div className="profile-section-title">🗺 到访记录</div>
         <VisitedPlaces visited={visited} />
       </Spin>
     </Drawer>

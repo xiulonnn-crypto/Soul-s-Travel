@@ -278,7 +278,7 @@ export default function TripForm({ data, onSave }) {
       <div>
         {(leg.days || []).map((day, di) => (
           <div key={di} className="day-form-block">
-            <div className="day-form-label">Day {day.day_number} · {day.date}</div>
+            <div className="day-form-label">第 {day.day_number} 天 · {day.date}</div>
             <div className="f-row">
               <div className="f-group">
                 <label className="f-label">活动</label>
@@ -355,22 +355,22 @@ export default function TripForm({ data, onSave }) {
         <h4>📋 基本信息</h4>
         <div className="f-row">
           <div className="f-group">
-            <label className="f-label">标题</label>
+            <label className="f-label">行程名称</label>
             <Input value={form.title} onChange={e => setField('title', e.target.value)} />
           </div>
           <div className="f-group" style={{ flex: '0 0 100px' }}>
-            <label className="f-label">人数</label>
+            <label className="f-label">同行人数</label>
             <InputNumber value={form.traveler_count} min={1} onChange={v => setField('traveler_count', v)} style={{ width: '100%' }} />
           </div>
         </div>
         <div className="f-row">
           <div className="f-group">
-            <label className="f-label">开始</label>
+            <label className="f-label">出发日期</label>
             <DatePicker value={form.start_date ? dayjs(form.start_date) : null}
                         onChange={(d, s) => setField('start_date', s)} style={{ width: '100%' }} />
           </div>
           <div className="f-group">
-            <label className="f-label">结束</label>
+            <label className="f-label">返程日期</label>
             <DatePicker value={form.end_date ? dayjs(form.end_date) : null}
                         onChange={(d, s) => setField('end_date', s)} style={{ width: '100%' }} />
           </div>

@@ -77,7 +77,7 @@ def parse_trip():
         text = request.json["text"]
 
     if not text or not text.strip():
-        return jsonify({"error": "No text or file provided"}), 400
+        return jsonify({"error": "请先输入文字或上传文件"}), 400
 
     try:
         result = parse_text(text)
@@ -91,7 +91,7 @@ def parse_url():
     data = request.json or {}
     url = data.get("url", "").strip()
     if not url:
-        return jsonify({"error": "缺少 url 参数"}), 400
+        return jsonify({"error": "请提供行程链接"}), 400
 
     from urllib.parse import urlparse
     hostname = urlparse(url).hostname or ''
@@ -105,7 +105,7 @@ def parse_url():
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
         except Exception as e:
-            return jsonify({"error": f"抓取失败: {e}"}), 502
+            return jsonify({"error": f"读取链接失败: {e}"}), 502
         try:
             result = parse_pitravel_api(journey_data)
             return jsonify(result)

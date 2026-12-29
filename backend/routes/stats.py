@@ -416,16 +416,16 @@ def highlights():
         if country_counter:
             top_country, top_visits = country_counter.most_common(1)[0]
             if top_visits > 1:
-                mv_title = "重访是真爱"
+                mv_title = "最常重访"
             elif year is not None:
-                mv_title = "年度到访国"
+                mv_title = "年度目的地"
             else:
-                mv_title = "到访国家"
+                mv_title = "常去国家"
             result["most_visited_country"] = {
                 "trip_id": None,
                 "country": top_country,
                 "title": mv_title,
-                "destination_label": "点击查看该国足迹抽屉",
+                "destination_label": "点击查看该国行程",
                 "start_date": None,
                 "value_label": "到访次数",
                 "value": f"{top_country} · {top_visits}次",

@@ -505,26 +505,26 @@ export default function WorldFootprintMap({
         formatter: param => {
           if (param.seriesType === 'lines' && param.data?.km) {
             const estSuffix = param.data.estimated ? '（估算）' : ''
-            return `${escapeHtml(param.data.fromName)} ↔ ${escapeHtml(param.data.toName)}<br/>航程约 ${param.data.km.toLocaleString()} km${estSuffix} · 往返/经过 ${param.data.count} 次`
+            return `${escapeHtml(param.data.fromName)} ↔ ${escapeHtml(param.data.toName)}<br/>航程约 ${param.data.km.toLocaleString()} km${estSuffix} · 经过 ${param.data.count} 次`
           }
           if (param.data?.isHome) {
-            return `出发原点：${escapeHtml(param.data.name)}`
+            return `出发城市：${escapeHtml(param.data.name)}`
           }
           if (param.data?.isWishlist) {
             const yr = param.data.targetYear != null ? `（计划 ${escapeHtml(param.data.targetYear)}）` : ''
-            const est = param.data.estimated ? ' · 国家中心估算' : ''
-            return `想去清单：${escapeHtml(param.data.name)}${yr}<br/>未解锁目标${est}`
+            const est = param.data.estimated ? ' · 按国家中心定位' : ''
+            return `想去清单：${escapeHtml(param.data.name)}${yr}<br/>尚未去过${est}`
           }
           if (param.data?.city) {
-            return `${escapeHtml(param.data.city)}（${escapeHtml(param.data.name)}）<br/>到访 ${param.data.visits} 次 · 点击查看国家足迹`
+            return `${escapeHtml(param.data.city)}（${escapeHtml(param.data.name)}）<br/>去过 ${param.data.visits} 次 · 点击查看行程`
           }
           if (param.data?.value?.length === 3) {
-            return `${escapeHtml(param.data.name)}<br/>到访 ${param.data.value[2]} 次 · 点击查看足迹`
+            return `${escapeHtml(param.data.name)}<br/>去过 ${param.data.value[2]} 次 · 点击查看行程`
           }
           if (param.componentType === 'geo' && param.name) {
             const zh = englishToZh.get(param.name)
             if (zh) {
-              return `${escapeHtml(zh)}<br/>到访 ${countryVisitsMap.get(zh) || 1} 次 · 点击查看足迹`
+              return `${escapeHtml(zh)}<br/>去过 ${countryVisitsMap.get(zh) || 1} 次 · 点击查看行程`
             }
           }
           return ''

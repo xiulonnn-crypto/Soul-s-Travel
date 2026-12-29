@@ -38,9 +38,9 @@ export default function PassportStamps({
     return (
       <section className="atlas-paper passport-card" aria-label="数字旅行护照">
         <div className="passport-head">
-          <h2 className="atlas-sec-title">数字护照 <span>PASSPORT STAMPS</span></h2>
+          <h2 className="atlas-sec-title">数字护照</h2>
         </div>
-        <div className="stats-empty">当前筛选下暂无国家印章</div>
+        <div className="stats-empty">当前年份暂无国家印章</div>
       </section>
     )
   }
@@ -52,15 +52,15 @@ export default function PassportStamps({
       <div className="passport-head">
         <div>
           <h2 className="atlas-sec-title">
-            数字护照 <span>PASSPORT STAMPS</span>
+            数字护照
           </h2>
           <p className="passport-sub">
             {isSingleYear
-              ? `${activeYear} 年加盖 ${stamps.length} 枚国家印章 · 按首访顺序排列，点击查看该国足迹`
-              : `累计解锁 ${stamps.length} 枚国家印章 · 按首次有效到访时间升序排列，点击直达国家抽屉`}
+              ? `${activeYear} 年解锁 ${stamps.length} 个国家 · 按首次到访时间排列，点击查看行程`
+              : `共解锁 ${stamps.length} 个国家 · 按首次到访时间排列，点击查看行程`}
           </p>
         </div>
-        <span className="passport-count atlas-num">NO. 01 — {String(stamps.length).padStart(2, '0')}</span>
+        <span className="passport-count atlas-num">共 {stamps.length} 枚</span>
       </div>
 
       <div className="passport-grid">

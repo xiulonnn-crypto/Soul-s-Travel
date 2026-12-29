@@ -22,9 +22,9 @@ function stampClass(score) {
 }
 
 function partyLabel(count) {
-  if (!count || count <= 1) return 'SOLO'
-  if (count === 2) return 'DUO'
-  return 'FAMILY'
+  if (!count || count <= 1) return '独行'
+  if (count === 2) return '结伴'
+  return '家庭/多人'
 }
 
 export default function TripCard({ trip, index = 0 }) {
@@ -85,7 +85,7 @@ export default function TripCard({ trip, index = 0 }) {
                 <span className="card-flag featured">精选</span>
               )}
               {isPrivate && trip.is_public === false && (
-                <span className="card-flag private">仅私有</span>
+                <span className="card-flag private">仅自己可见</span>
               )}
             </div>
           </div>
@@ -106,7 +106,7 @@ export default function TripCard({ trip, index = 0 }) {
             {score !== null && (
               <div className={`card-stamp ${stampClass(score)}`}>
                 <span className="stamp-score">{score}</span>
-                <span className="stamp-label">SCORE</span>
+                <span className="stamp-label">评分</span>
               </div>
             )}
           </div>
@@ -117,7 +117,7 @@ export default function TripCard({ trip, index = 0 }) {
             </span>
             {isPrivate && expense > 0 ? (
               <span className="card-expense">
-                ¥{expense >= 10000 ? `${(expense / 10000).toFixed(1)}w` : Math.round(expense).toLocaleString()}
+                ¥{expense >= 10000 ? `${(expense / 10000).toFixed(1)} 万` : Math.round(expense).toLocaleString()}
               </span>
             ) : (
               <span className="card-index-label">

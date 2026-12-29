@@ -158,11 +158,11 @@ export default function MiniRouteMap({ route, fallbackCities = [] }) {
   return (
     <div className="card mini-route-card">
       <div className="mini-route-head">
-        <div className="atlas-eyebrow">ROUTE OVERVIEW · 有效游览路线</div>
+        <div className="atlas-eyebrow">行程路线</div>
         {route?.total_km > 0 && (
           <div className="mini-route-km atlas-num">
-            含往返常驻城约 {route.total_km.toLocaleString()} km
-            {route.has_estimated && <span className="mini-route-est"> · 含估算</span>}
+            含往返出发城市约 {route.total_km.toLocaleString()} km
+            {route.has_estimated && <span className="mini-route-est"> · 部分为估算</span>}
           </div>
         )}
       </div>

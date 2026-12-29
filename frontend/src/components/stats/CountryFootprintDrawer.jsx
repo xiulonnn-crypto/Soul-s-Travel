@@ -5,7 +5,7 @@ import './CountryFootprintDrawer.css'
 
 function formatWan(val) {
   if (!val) return ''
-  return val >= 10000 ? `¥${(val / 10000).toFixed(1)}w` : `¥${Math.round(val).toLocaleString()}`
+  return val >= 10000 ? `¥${(val / 10000).toFixed(1)} 万` : `¥${Math.round(val).toLocaleString()}`
 }
 
 export default function CountryFootprintDrawer({ detail, isPrivate, onClose }) {
@@ -35,17 +35,17 @@ export default function CountryFootprintDrawer({ detail, isPrivate, onClose }) {
       <div className="atlas-drawer-panel" role="dialog" aria-modal="true" aria-label={`${detail.country}旅行足迹`}>
         <div className="atlas-drawer-head">
           <div>
-            <div className="atlas-eyebrow">{detail.continent} · COUNTRY FOOTPRINT</div>
+            <div className="atlas-eyebrow">{detail.continent} · 国家足迹</div>
             <h2 className="atlas-drawer-title">
               <i className="atlas-drawer-dot" style={{ backgroundColor: color }} />
               {detail.country}
             </h2>
             <p className="atlas-drawer-sub">
-              累计到访 <strong>{detail.visit_count}</strong> 次 · 涉及 <strong>{cities.length}</strong> 座城市
+              去过 <strong>{detail.visit_count}</strong> 次 · 到访 <strong>{cities.length}</strong> 座城市
             </p>
           </div>
-          <button type="button" className="atlas-btn-ghost atlas-drawer-close" onClick={onClose} aria-label="关闭抽屉">
-            关闭<span className="drawer-esc-hint"> Esc</span>
+          <button type="button" className="atlas-btn-ghost atlas-drawer-close" onClick={onClose} aria-label="关闭">
+            关闭<span className="drawer-esc-hint"> (Esc)</span>
           </button>
         </div>
 
@@ -79,7 +79,7 @@ export default function CountryFootprintDrawer({ detail, isPrivate, onClose }) {
                     ? <span className="atlas-num atlas-drawer-expense">{formatWan(t.total_expense)}</span>
                     : <span className="atlas-drawer-private-note">未记录费用</span>
                 ) : (
-                  <span className="atlas-drawer-private-note">公开态隐藏金额</span>
+                  <span className="atlas-drawer-private-note">公开模式下已隐藏金额</span>
                 )}
                 <button
                   type="button"
@@ -89,7 +89,7 @@ export default function CountryFootprintDrawer({ detail, isPrivate, onClose }) {
                     navigate(`/trips/${t.id}`)
                   }}
                 >
-                  查看档案 →
+                  查看行程 →
                 </button>
               </div>
             </div>

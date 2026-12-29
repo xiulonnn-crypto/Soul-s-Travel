@@ -34,7 +34,7 @@ export default function WishlistDrawer({
     e.preventDefault()
     const cleanCountry = country.trim()
     if (!cleanCountry) {
-      message.warning('请填写想去国家名称')
+      message.warning('请填写国家名称')
       return
     }
     const payload = {
@@ -87,12 +87,12 @@ export default function WishlistDrawer({
       <aside className="atlas-drawer-panel wishlist-drawer">
         <div className="atlas-drawer-head">
           <div>
-            <div className="atlas-eyebrow">WISHLIST · NEXT HORIZONS</div>
+            <div className="atlas-eyebrow">下一站计划</div>
             <h3 className="atlas-drawer-title">想去清单</h3>
             <p className="atlas-drawer-sub">
               {isYearFiltered
-                ? '当前处于年份筛选视图，地图待解锁点位已隐藏；状态按全生涯足迹计算'
-                : '地图上的空心虚线圆点标注尚未解锁的计划目的地'}
+                ? '正在按年份查看，地图暂不显示想去地点；是否去过仍按全部行程判断'
+                : '地图上的虚线圆点代表还没去过的想去地点'}
             </p>
           </div>
           <button type="button" className="atlas-btn-ghost" onClick={onClose} aria-label="关闭想去清单">
@@ -128,7 +128,7 @@ export default function WishlistDrawer({
             </div>
             <input
               type="text"
-              placeholder="备注（仅本地保留，不导出到公开页）"
+              placeholder="备注（仅自己可见，不会公开展示）"
               value={note}
               onChange={e => setNote(e.target.value)}
               maxLength={200}
@@ -164,8 +164,8 @@ export default function WishlistDrawer({
                 <div className="wishlist-item-foot">
                   <span className="wishlist-continent">
                     {item.continent || '其他'}
-                    {item.lat == null && ' · 暂缺坐标'}
-                    {item.lat != null && item.coord_estimated && ' · 国家中心坐标'}
+                    {item.lat == null && ' · 暂无位置，暂不在地图显示'}
+                    {item.lat != null && item.coord_estimated && ' · 暂按国家中心定位'}
                   </span>
                   {isPrivate && (
                     <button

@@ -42,7 +42,7 @@ export default function TripEditor() {
       tripDataRef.current = formatted
     }).catch(() => {
       if (cancelled) return
-      message.error(isEdit ? '加载行程失败' : '加载调试数据失败')
+      message.error(isEdit ? '加载行程失败' : '加载行程数据失败')
     })
     return () => { cancelled = true }
   }, [loadTripId, isEdit])
@@ -50,9 +50,9 @@ export default function TripEditor() {
   if (isPublicView) {
     return (
       <div className="atlas-paper atlas-error-card" style={{ marginTop: 24 }}>
-        <div className="atlas-eyebrow">LOCAL WORKSPACE</div>
-        <h2 className="atlas-sec-title">当前处于展示预览模式</h2>
-        <p>编辑与新建功能仅在「本地私有」模式下可用。</p>
+        <div className="atlas-eyebrow">SOUL’S TRAVEL</div>
+        <h2 className="atlas-sec-title">公开预览模式下无法编辑</h2>
+        <p>请先退出预览，切回「仅自己可见」后再新建或编辑行程。</p>
         <button type="button" className="atlas-btn-primary" onClick={() => navigate('/')}>返回主页</button>
       </div>
     )

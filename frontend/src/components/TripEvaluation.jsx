@@ -50,7 +50,7 @@ function DimensionCard({ dimKey, dim, isPublicView }) {
         <div className="dim-bar-fill" style={{ width: `${dim.score}%`, background: meta.color }} />
       </div>
       <div className="dim-text">
-        {isRedactedDim ? '公开态仅展示维度评分与非金额定性标签' : dim.text}
+        {isRedactedDim ? '公开模式下仅展示评分与体验标签，已隐藏金额与预算信息' : dim.text}
       </div>
       {dim.tags && dim.tags.length > 0 && (
         <div className="dim-tags">
@@ -113,7 +113,7 @@ function CityCard({ city, index, legs, isPublicView }) {
       )}
       {!isPublicView && missedSpots.length > 0 && (
         <div className="city-missed">
-          <span>📍 遗漏景点: </span>
+          <span>📍 可能漏记的景点：</span>
           {missedSpots.map(spot => (
             <Popover
               key={spot}
@@ -128,7 +128,7 @@ function CityCard({ city, index, legs, isPublicView }) {
                     style={{ width: '100%', marginBottom: 8 }}
                     value={selectedDayId}
                     onChange={setSelectedDayId}
-                    options={days.map(d => ({ label: `Day ${d.day_number} · ${d.date}`, value: d.id }))}
+                    options={days.map(d => ({ label: `第 ${d.day_number} 天 · ${d.date}`, value: d.id }))}
                   />
                   <Button type="primary" size="small" block loading={adding} disabled={!selectedDayId} onClick={() => handleAdd(spot)}>
                     确认添加
@@ -195,7 +195,7 @@ export default function TripEvaluation({ tripId, trip, isPublicView = false }) {
           <Stars score={data.overall_score} />
           <div className="eval-hero-sub">
             综合评分 {data.overall_score} 分
-            {!isPublicView && ev.profile_context?.tier_label && <> · 消费层级: {ev.profile_context.tier_label}</>}
+            {!isPublicView && ev.profile_context?.tier_label && <> · 参考消费档位：{ev.profile_context.tier_label}</>}
             {data.created_at && <> · 生成于 {data.created_at.slice(0, 10)}</>}
           </div>
         </div>

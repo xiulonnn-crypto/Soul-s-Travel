@@ -16,7 +16,7 @@ export default function ExpenseTable({ expenses = [], travelerCount = 1 }) {
 
   return (
     <div className="expense-card">
-      <h3 className="expense-title">💰 开销总览</h3>
+      <h3 className="expense-title">💰 花销汇总</h3>
       {Object.entries(byCategory).map(([cat, amt]) => (
         <div key={cat} className="expense-bar-row">
           <span className="expense-bar-label">{cat}</span>

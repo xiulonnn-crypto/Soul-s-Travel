@@ -122,15 +122,15 @@ export default function TripList() {
     <div className="triplist-page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">旅程<span className="hl">档案库</span></h1>
+          <h1 className="page-title">旅程<span className="hl">档案</span></h1>
           <p className="page-sub">
-            共检索到 {filtered.length} 次旅行 · 支持画册卡片 / 编年时间线双视图
+            共 {filtered.length} 次旅行 · 可切换卡片或时间线查看
           </p>
         </div>
         {isPrivate && (
           <div className="triplist-actions">
-            <Button shape="round" icon={<UserOutlined />} onClick={() => setProfileOpen(true)}>个人背景</Button>
-            <Button shape="round" icon={<EditOutlined />} onClick={() => setMetaOpen(true)}>批量整理文案</Button>
+            <Button shape="round" icon={<UserOutlined />} onClick={() => setProfileOpen(true)}>名片与背景</Button>
+            <Button shape="round" icon={<EditOutlined />} onClick={() => setMetaOpen(true)}>整理简介与标签</Button>
             <Button type="primary" shape="round" icon={<PlusOutlined />} onClick={() => navigate('/trips/new')}>
               新建行程
             </Button>
@@ -151,8 +151,8 @@ export default function TripList() {
             value={view}
             onChange={setView}
             options={[
-              { label: '画册卡片', value: 'cards' },
-              { label: '编年时间线', value: 'timeline' },
+              { label: '卡片', value: 'cards' },
+              { label: '时间线', value: 'timeline' },
             ]}
           />
           {isPrivate && (
@@ -160,7 +160,7 @@ export default function TripList() {
               value={status || '全部'}
               onChange={v => setStatus(v === '全部' ? '' : v)}
               options={[
-                { label: '全部状态', value: '全部' },
+                { label: '全部', value: '全部' },
                 { label: '已完成', value: 'completed' },
                 { label: '计划中', value: 'planned' },
               ]}
@@ -225,7 +225,7 @@ export default function TripList() {
         <div className="empty-state">加载旅程档案中...</div>
       ) : error ? (
         <div className="atlas-paper atlas-error-card">
-          <div className="atlas-eyebrow">JOURNEYS</div>
+          <div className="atlas-eyebrow">SOUL’S TRAVEL</div>
           <h2 className="atlas-sec-title">暂时无法加载旅程档案</h2>
           <p>{error}</p>
           <button
@@ -241,7 +241,7 @@ export default function TripList() {
           </button>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="empty-state">没有找到匹配的行程</div>
+        <div className="empty-state">没有符合条件的行程，试试放宽筛选或更换关键词</div>
       ) : view === 'cards' ? (
         <div className="trip-list">
           {filtered.map((trip, i) => (

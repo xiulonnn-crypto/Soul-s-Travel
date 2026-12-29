@@ -22,7 +22,7 @@ function Section({ title, desc, children }) {
 
 function fmtWan(num) {
   if (num == null || num === 0) return '—'
-  if (num >= 10000) return `¥${(num / 10000).toFixed(1)}w`
+  if (num >= 10000) return `¥${(num / 10000).toFixed(1)} 万`
   return `¥${Math.round(num).toLocaleString()}`
 }
 
@@ -76,8 +76,8 @@ export default function Stats() {
     return (
       <div className="stats-page">
         <div className="atlas-paper atlas-error-card">
-          <div className="atlas-eyebrow">INSIGHTS</div>
-          <h2 className="atlas-sec-title">暂时无法加载统计洞察</h2>
+          <div className="atlas-eyebrow">SOUL’S TRAVEL</div>
+          <h2 className="atlas-sec-title">暂时无法加载统计数据</h2>
           <p>{state.error}</p>
           <button
             type="button"
@@ -105,14 +105,14 @@ export default function Stats() {
   return (
     <div className="stats-page">
       <header className="stats-page-header">
-        <div className="stats-hero-eyebrow">SOUL’S TRAVEL &nbsp;/&nbsp; INSIGHTS</div>
+        <div className="stats-hero-eyebrow">SOUL’S TRAVEL &nbsp;/&nbsp; 统计洞察</div>
         <div className="stats-page-title-row">
           <div>
             <h1 className="page-title">统计<span className="hl">洞察</span></h1>
-            <p className="page-sub">聚焦宏观消费结构、出行时间节律与同行偏好（世界足迹地图已移至主页）</p>
+            <p className="page-sub">汇总查看花销结构、出行时间与同行习惯（世界地图请到主页查看）</p>
           </div>
           <span className={`stats-mode-badge ${isPublicView ? 'pub' : 'priv'}`}>
-            {isPublicView ? '公开态：展示宏观汇总，隐藏单程金额' : '私有工作台：展示全部财务分析'}
+            {isPublicView ? '公开预览：仅展示汇总数据，隐藏单次花销' : '仅自己可见：含全部花销与评分分析'}
           </span>
         </div>
       </header>
@@ -120,15 +120,15 @@ export default function Stats() {
       <section className="stats-kpi-row" aria-label="宏观统计摘要">
         <div className="stats-num">
           <div className="n">{fmtWan(overview?.total_expense)}</div>
-          <div className="l">已完成行程总花费（汇总）</div>
+          <div className="l">总花销</div>
         </div>
         <div className="stats-num">
           <div className="n">{fmtWan(overview?.avg_expense_per_trip)}</div>
-          <div className="l">次均花费（汇总）</div>
+          <div className="l">每次平均花销</div>
         </div>
         <div className="stats-num">
           <div className="n">{overview?.avg_score ?? '—'}</div>
-          <div className="l">平均评价分（{overview?.rated_count ?? 0} 份）</div>
+          <div className="l">平均评分（{overview?.rated_count ?? 0} 份）</div>
         </div>
         <div className="stats-num">
           <div className="n">{companyPct}</div>
@@ -136,29 +136,29 @@ export default function Stats() {
         </div>
       </section>
 
-      <Section title="宏观消费与时间" desc={isPublicView ? '公开态仅展示汇总数据及行程数 ≥ 2 的年份' : '年度汇总与类别占比'}>
+      <Section title="花销与出行时间" desc={isPublicView ? '仅展示总计及至少有 2 次行程的年份' : '按年份与类别汇总'}>
         <div className="chart-row">
           <div className="chart-card">
-            <h3 className="chart-card-title">年度汇总花费</h3>
+            <h3 className="chart-card-title">年度总花销</h3>
             {expenses?.by_year?.length ? (
               <>
                 <YearExpenseBar data={expenses.by_year} />
                 {isPublicView && expenses.hidden_single_trip_years > 0 && (
                   <p className="stats-chart-note">
-                    注：为防止反推单程金额，已合并隐藏 {expenses.hidden_single_trip_years} 个仅含 1 次公开行程的年份（仍计入总计与次均）。
+                    已隐藏 {expenses.hidden_single_trip_years} 个只有 1 次公开行程的年份，避免推算出单次花销（这些费用仍计入总计与均值）。
                   </p>
                 )}
               </>
             ) : (
-              <div className="stats-empty">暂无可展示的年度汇总</div>
+              <div className="stats-empty">暂无可展示的年度数据</div>
             )}
           </div>
           <div className="chart-card">
-            <h3 className="chart-card-title">开销类别占比（汇总）</h3>
+            <h3 className="chart-card-title">花销分类占比</h3>
             {expenses?.by_category?.length ? (
               <CategoryPie data={expenses.by_category} />
             ) : (
-              <div className="stats-empty">暂无开销类别数据</div>
+              <div className="stats-empty">暂无花销分类数据</div>
             )}
           </div>
         </div>
@@ -182,9 +182,9 @@ export default function Stats() {
         </div>
       </Section>
 
-      <Section title="目的地频次" desc="按有效游览段统计">
+      <Section title="最常去的国家" desc="不含中转与返程城市">
         <div className="chart-card">
-          <h3 className="chart-card-title">国家访问排行 Top 8</h3>
+          <h3 className="chart-card-title">国家到访排行 Top 8</h3>
           {destinations?.countries?.length ? (
             <DestinationRank data={destinations.countries} label="国家" />
           ) : (
@@ -195,23 +195,23 @@ export default function Stats() {
 
       {isPrivate ? (
         <>
-          <Section title="历年五维评分进化（仅本地私有）" desc="追踪行程节奏、住宿、交通、景点与性价比随时间的变化">
+          <Section title="历年评分变化（仅自己可见）" desc="查看节奏、住宿、交通、景点与性价比随时间的变化">
             <div className="chart-card">
               <ScoreEvolutionChart data={scores} />
             </div>
           </Section>
-          <Section title="单程财务洞察（仅本地私有）" desc="展示预览与 Pages 公开模式自动隐藏且不导出">
+          <Section title="单次花销明细（仅自己可见）" desc="公开展示时会自动隐藏这些图表">
             <div className="chart-row">
               <div className="chart-card">
-                <h3 className="chart-card-title">各旅行花费对比</h3>
+                <h3 className="chart-card-title">每次旅行花销对比</h3>
                 {expenses?.by_trip?.length ? (
                   <TripExpenseBar data={expenses.by_trip} />
                 ) : (
-                  <div className="stats-empty">暂无单程花费数据</div>
+                  <div className="stats-empty">暂无花销数据</div>
                 )}
               </div>
               <div className="chart-card">
-                <h3 className="chart-card-title">人均日消费趋势</h3>
+                <h3 className="chart-card-title">人均每天花销趋势</h3>
                 {expenses?.per_day_trend?.length ? (
                   <PerDayTrend data={expenses.per_day_trend} />
                 ) : (
@@ -220,19 +220,19 @@ export default function Stats() {
               </div>
             </div>
             <div className="chart-card">
-              <h3 className="chart-card-title">各国花费 Top（按主目的地归属）</h3>
+              <h3 className="chart-card-title">各国花销排行（按主要目的地计算）</h3>
               {expenses?.by_country?.length ? (
                 <CountryExpenseBar data={expenses.by_country} />
               ) : (
-                <div className="stats-empty">暂无国家花费数据</div>
+                <div className="stats-empty">暂无国家花销数据</div>
               )}
             </div>
           </Section>
         </>
       ) : (
         <section className="atlas-paper stats-private-notice">
-          <strong>🔒 单程金额对比、各国花费榜、评分进化与人均日趋势已隐藏</strong>
-          <p>当前处于「展示预览 / Pages 公开页」模式，上述敏感明细图表不会渲染，也不会写入静态导出文件。</p>
+          <strong>🔒 详细花销与评分变化已隐藏</strong>
+          <p>公开模式下仅展示整体汇总，单次花销、各国排行、人均每天花费和历年评分变化都不会显示。</p>
         </section>
       )}
     </div>

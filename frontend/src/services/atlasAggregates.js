@@ -260,8 +260,8 @@ export function aggregateHighlights(atlasData, year = null) {
     result.most_visited_country = {
       trip_id: null,
       country: topCountry,
-      title: topVisits > 1 ? '重访是真爱' : (isSingleYear ? '年度到访国' : '到访国家'),
-      destination_label: '点击查看该国足迹抽屉',
+      title: topVisits > 1 ? '最常重访' : (isSingleYear ? '年度目的地' : '常去国家'),
+      destination_label: '点击查看该国行程',
       start_date: null,
       value_label: '到访次数',
       value: `${topCountry} · ${topVisits}次`,

@@ -61,9 +61,9 @@ export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) 
           tagsText: onlyEmpty && row.tagsText.trim() ? row.tagsText : (d.tags || []).join(', '),
         }
       }))
-      message.success(applied ? `已草拟 ${applied} 条行程文案，请核对后保存` : '所有行程都已填好文案')
+      message.success(applied ? `已生成 ${applied} 条简介和标签，确认无误后点击保存` : '所有行程都已填写简介')
     } catch {
-      message.error('草拟文案失败')
+      message.error('生成失败，请稍后重试')
     } finally {
       setDrafting(false)
     }
@@ -80,7 +80,7 @@ export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) 
         is_public: r.is_public,
       }))
       await tripApi.batchMeta(items)
-      message.success(`已保存 ${items.length} 条行程元信息`)
+      message.success(`已保存 ${items.length} 条行程设置`)
       onSaved?.()
       onClose?.()
     } catch {
@@ -95,7 +95,7 @@ export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) 
 
   return (
     <Drawer
-      title="批量整理文案与展示权限"
+      title="整理简介、标签与公开权限"
       open={open}
       onClose={onClose}
       width={620}
@@ -103,7 +103,7 @@ export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) 
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 12, color: '#81796d' }}>
-            已填回忆句 {filledCount}/{rows.length}（不会重置评价缓存）
+            已填写 {filledCount}/{rows.length} 条简介（保存不会影响已有评分）
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
             <Button onClick={onClose}>取消</Button>
@@ -114,13 +114,13 @@ export default function BatchMetaDrawer({ open, trips = [], onClose, onSaved }) 
     >
       <div style={{ marginBottom: 16, padding: 12, borderRadius: 12, background: '#f7f2e9', border: '1px solid #e4dbcd' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-          <span style={{ fontSize: 12, color: '#5b5347' }}>本地规则草拟（无需外部 API 密钥），标签用逗号分隔</span>
+          <span style={{ fontSize: 12, color: '#5b5347' }}>根据行程自动生成简介与标签（无需联网），多个标签用逗号隔开</span>
           <div style={{ display: 'flex', gap: 6 }}>
             <Button size="small" icon={<ThunderboltOutlined />} loading={drafting} onClick={() => handleDraft(true)}>
-              草拟空缺项
+              补全空白简介
             </Button>
             <Button size="small" loading={drafting} onClick={() => handleDraft(false)}>
-              全部重草拟
+              全部重新生成
             </Button>
           </div>
         </div>
